@@ -46,7 +46,7 @@ const MERCHANT_PATTERNS = [
   // 標籤前面不能緊接中文字（避免把「便利商店」的「商店」當成標籤），後面要有冒號或空白
   new RegExp(`(?<![\\u4e00-\\u9fff])(?:商店\\s*名稱|特店\\s*名稱|店家\\s*名稱|交易\\s*商店|交易\\s*內容|消費\\s*商店|消費\\s*地點|收款方|商家|商店|特店|店家|店名)(?:\\s*[:：]\\s*|\\s+)([^\\n，,。；;|｜]+?)${STOP}`),
   /在\s*([^\n，,。；;\d\s][^\n，,。；;]{0,29}?)\s*(?:消費|刷卡|交易|使用)/,
-  // 富邦推播：「於11/16 23:01:34CLAUDE.AI消費臺幣630元」，時間後面直接接商家
+  // 富邦推播：「於11/16 22:42:18CLAUDE.AI消費臺幣480元」，時間後面直接接商家
   /\d{1,2}:\d{2}(?::\d{2})?[ \t]*([^\n，,。；;\d\s【】\[\]()（）][^\n，,。；;【】]*?)\s*(?:消費|刷卡)/,
   /於\s*([^\n，,。；;\d/\s][^\n，,。；;]{0,29}?)\s*(?:消費|刷卡)/,
   /向\s*([^\n，,。；;]+?)\s*(?:付款|支付)/,
@@ -78,7 +78,7 @@ export function parseMerchant(text: string, source?: string): string | null {
 
 /** 讀出交易時間；now 是收到通知的時間。只接受過去 90 天內（避免把其他日期誤認） */
 export function parseDate(text: string, now = new Date()): string | null {
-  // 通知常見的「昨天 晚上 11:01」「今天 下午 2:05」
+  // 通知常見的「昨天 晚上 10:42」「今天 下午 2:05」
   const rel = text.match(/(今天|昨天)\s*(上午|早上|凌晨|中午|下午|晚上)?\s*(\d{1,2})[:：](\d{2})/)
   if (rel) {
     let h = +rel[3]
@@ -87,7 +87,7 @@ export function parseDate(text: string, now = new Date()): string | null {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (rel[1] === '昨天' ? 1 : 0), h, +rel[4])
     return d.getTime() <= now.getTime() + 60_000 ? d.toISOString() : null
   }
-  // 民國年（富邦 Email：「消費日期：115 年 11 月 16 日」「消費時間：23:01:34」）
+  // 民國年（富邦 Email：「消費日期：115 年 11 月 16 日」「消費時間：22:42:18」）
   const roc = text.match(/(1\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/)
   if (roc) {
     const t = text.match(/(?:時間|時刻)\s*[:：]?\s*(\d{1,2}):(\d{2})/)

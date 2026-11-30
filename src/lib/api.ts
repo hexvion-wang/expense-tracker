@@ -184,6 +184,8 @@ export async function processPending(rules: Rule[], accounts: Account[], categor
       note: rule?.note_template ?? null,
       occurred_at: occurredAt,
       status: 'confirmed' as Transaction['status'],
+      // 讀出金額後原文就用不到了：清掉（資料庫的 006 觸發器也會再清一次）
+      raw_text: null,
     }
     // 重複檢查：15 分鐘內已有同金額的紀錄（例如 Apple Pay 和銀行簡訊各送一次）
     const at = new Date(occurredAt).getTime()

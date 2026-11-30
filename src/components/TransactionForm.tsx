@@ -33,7 +33,6 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   const [ruleHint, setRuleHint] = useState<string | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasted, setPasted] = useState('')
-  const [rawText, setRawText] = useState<string | null>(null)
   const [pasteResult, setPasteResult] = useState<string | null>(null)
   const activeAccounts = accounts.filter((a) => !a.archived || a.id === accountId)
 
@@ -42,7 +41,6 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
     const t = text.trim()
     if (!t) return setPasteResult('請先貼上文字')
     const p = parseText(t, 'ocr')
-    setRawText(t.slice(0, 4000))
     if (p.amount == null) return setPasteResult('⚠️ 讀不到金額，請手動輸入')
     if (p.currency !== 'TWD') {
       setPasteResult(`⚠️ 這是外幣 ${p.currency} ${p.amount}，請填入台幣金額`)
@@ -95,7 +93,8 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
         merchant: merchant.trim() || null,
         note: note.trim() || null,
         occurred_at: new Date(when).toISOString(),
-        ...(rawText && !editing ? { raw_text: rawText } : {}),
+        // 原文只用來辨識，不存進資料庫；編輯「讀不到金額」的紀錄時，填好金額就清掉原文
+        raw_text: null,
       }, editing?.id)
       onDone()
     } catch (err) {

@@ -58,6 +58,8 @@ function cleanMerchant(s: string | undefined): string | null {
   if (m.length < 2 || /^[\d\s/:.\-]+$/.test(m) || /^(您|你)/.test(m)) return null
   // 銀行制式說明文字不是商家（例如富邦信件的「於本行網路銀行信用卡「服務申請」項目設定之卡片消費通知」）
   if (/[「」『』]|本行|網路銀行|設定之|服務申請/.test(m)) return null
+  // 交易動作不是商家（例如 Richart「09:30 刷卡消費」會被誤抓成「刷卡」）
+  if (/^(刷卡|消費|交易|付款|扣款|支付|轉帳|轉出|入帳)/.test(m)) return null
   return m
 }
 
@@ -97,7 +99,8 @@ export function parseDate(text: string, now = new Date()): string | null {
     return diff > -86_400_000 && diff < 90 * 86_400_000 ? d.toISOString() : null
   }
   const full = text.match(/(20\d{2})[/.-](\d{1,2})[/.-](\d{1,2})\s*(?:(\d{1,2}):(\d{2}))?/)
-  const short = full ? null : text.match(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])\s*(?:(\d{1,2}):(\d{2}))?/)
+  // 「12/03 10:21」或 Richart 的「12/03-18:53」
+  const short = full ? null : text.match(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])[\s-]*(?:(\d{1,2}):(\d{2}))?/)
   let d: Date | null = null
   // 日期和時間分在兩個欄位時（例如「授權日期：2026/11/15」「授權時間：18:27」）
   const labeledTime = text.match(/(?:時間|時刻)\s*[:：]?\s*(\d{1,2}):(\d{2})/)

@@ -2,7 +2,8 @@ import type { Account, Category, Transaction } from './types'
 import { ACCOUNT_TYPES } from './types'
 
 const STATUS = { confirmed: '已確認', pending: '待確認' } as const
-const SOURCE = { manual: '手動', applepay: 'Apple Pay', sms: '簡訊', ocr: '截圖', email: 'Email', quick: '快速記帳' } as const
+const SOURCE = { manual: '手動', applepay: 'Apple Pay', sms: '簡訊', ocr: '截圖', email: 'Email', quick: '快速記帳', push: '推播' } as const
+const KIND = { expense: '支出', transfer_in: '轉入', transfer_out: '轉出' } as const
 
 /**
  * 轉成 CSV 儲存格。
@@ -16,7 +17,7 @@ export function csvCell(value: string | number | null | undefined): string {
 }
 
 export function transactionsToCsv(txs: Transaction[], categories: Category[], accounts: Pick<Account, 'id' | 'name' | 'type'>[]): string {
-  const header = ['日期', '時間', '金額', '幣別', '分類', '商家', '備註', '帳戶', '帳戶類型', '來源', '狀態']
+  const header = ['日期', '時間', '種類', '金額', '幣別', '分類', '商家', '備註', '帳戶', '帳戶類型', '來源', '狀態']
   const rows = [...txs]
     .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
     .map((t) => {
@@ -26,9 +27,10 @@ export function transactionsToCsv(txs: Transaction[], categories: Category[], ac
       return [
         `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
         `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        KIND[t.kind ?? 'expense'],
         t.amount,
         t.currency,
-        categories.find((c) => c.id === t.category_id)?.name ?? '未分類',
+        (t.kind ?? 'expense') === 'expense' ? categories.find((c) => c.id === t.category_id)?.name ?? '未分類' : null,
         t.merchant,
         t.note,
         acc?.name ?? null,

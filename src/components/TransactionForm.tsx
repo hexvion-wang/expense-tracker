@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Account, Category, Rule, Transaction } from '../lib/types'
+import type { Account, Category, Kind, Rule, Transaction } from '../lib/types'
 import { ACCOUNT_TYPES } from '../lib/types'
 import { parseAmount, toLocalInput } from '../lib/money'
 import { deleteTransaction, saveTransaction } from '../lib/api'
@@ -23,7 +23,9 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   const [accountId, setAccountId] = useState<string | null>(editing?.account_id ?? null)
   const [merchant, setMerchant] = useState(editing?.merchant ?? '')
   // 系統提示（⚠️ 開頭）只顯示、不當成備註儲存
-  const systemHint = editing?.note?.startsWith('⚠️') ? editing.note : null
+  const systemHint = /^(⚠️|⏳|↔)/.test(editing?.note ?? '') ? editing!.note : null
+  const [kind, setKind] = useState<Kind>(editing?.kind ?? 'expense')
+  const isExpense = kind === 'expense'
   const [note, setNote] = useState(systemHint ? '' : editing?.note ?? '')
   const [when, setWhen] = useState(toLocalInput(editing?.occurred_at ?? new Date().toISOString()))
   const [busy, setBusy] = useState(false)
@@ -88,9 +90,10 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
     try {
       await saveTransaction({
         amount: value,
-        category_id: categoryId ?? categories.find((c) => c.name === '其他')?.id ?? null,
+        kind,
+        category_id: isExpense ? categoryId ?? categories.find((c) => c.name === '其他')?.id ?? null : null,
         account_id: accountId,
-        merchant: merchant.trim() || null,
+        merchant: isExpense ? merchant.trim() || null : null,
         note: note.trim() || null,
         occurred_at: new Date(when).toISOString(),
         // 原文只用來辨識，不存進資料庫；編輯「讀不到金額」的紀錄時，填好金額就清掉原文
@@ -145,6 +148,18 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
           </div>
         )}
         {systemHint && <p className="warn small">{systemHint}</p>}
+
+        <div className="field">
+          <span className="label">種類</span>
+          <div className="chips">
+            {([['expense', '💸 支出'], ['transfer_out', '↗️ 轉出（不算支出）'], ['transfer_in', '↙️ 轉入']] as const).map(([k, label]) => (
+              <button type="button" key={k} aria-pressed={kind === k} className={`chip${kind === k ? ' selected' : ''}`} onClick={() => setKind(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {!isExpense && <span className="hint">轉出、轉入只會調整帳戶餘額，不算進支出和報表</span>}
+        </div>
         {editing?.raw_text && <p className="raw">原始內容：{editing.raw_text}</p>}
 
         <label className="field">
@@ -153,13 +168,13 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
             value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
 
-        <label className="field">
+        {isExpense && <label className="field">
           <span className="label">商家（選填，會自動套用規則）</span>
           <input value={merchant} maxLength={200} onChange={(e) => onMerchantChange(e.target.value)} placeholder="例如：全家、Anthropic" />
           {ruleHint && <span className="hint">✨ {ruleHint}</span>}
-        </label>
+        </label>}
 
-        <div className="field">
+        {isExpense && <div className="field">
           <span className="label">分類{!categoryId && '（未選擇時歸到「其他」）'}</span>
           <div className="chips">
             {categories.map((c) => (
@@ -170,11 +185,11 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {activeAccounts.length > 0 && (
           <div className="field">
-            <span className="label">付款帳戶（選填，會自動扣餘額）</span>
+            <span className="label">{isExpense ? '付款帳戶（選填，會自動扣餘額）' : kind === 'transfer_out' ? '從哪個帳戶轉出' : '轉入哪個帳戶'}</span>
             <div className="chips">
               <button type="button" aria-pressed={accountId == null} className={`chip${accountId == null ? ' selected' : ''}`}
                 onClick={() => { setAccountId(null); setTouched((t) => ({ ...t, account: true })) }}>不指定</button>

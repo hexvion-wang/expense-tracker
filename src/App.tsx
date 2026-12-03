@@ -180,14 +180,16 @@ function Shell({ email }: { email: string }) {
         )}
       </main>
 
-      {tab === 'home' && <button className="fab" aria-label="新增支出" onClick={() => setForm('new')}>＋</button>}
-
+      {/* ＋ 放在分頁列正中間：任何頁面都能記帳，也不會蓋住清單內容 */}
       <nav className="tabbar" aria-label="主要分頁">
-        {([['home', '🏠', '首頁'], ['reports', '📊', '報表'], ['assets', '🏦', '資產'], ['settings', '⚙️', '設定']] as const).map(([key, icon, label]) => (
-          <button key={key} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
-            <span aria-hidden>{icon}</span>{label}
-          </button>
-        ))}
+        {([['home', '🏠', '首頁'], ['reports', '📊', '報表'], ['add', '', ''], ['assets', '🏦', '資產'], ['settings', '⚙️', '設定']] as const).map(([key, icon, label]) =>
+          key === 'add' ? (
+            <button key="add" className="fab" aria-label="新增支出" onClick={() => setForm('new')}><span aria-hidden>＋</span></button>
+          ) : (
+            <button key={key} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
+              <span aria-hidden>{icon}</span>{label}
+            </button>
+          ))}
       </nav>
 
       {form && (

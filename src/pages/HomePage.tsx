@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { Account, Category, Transaction } from '../lib/types'
 import { UNPAIRED_NOTE } from '../lib/api'
 import type { Month } from '../lib/money'
@@ -13,16 +12,17 @@ interface Props {
   categories: Category[]
   accounts: Account[]
   onEdit: (t: Transaction) => void
+  /** 從鈴鐺進來的篩選：列出所有月份需要處理的紀錄 */
+  filter: 'all' | 'uncategorized' | 'review'
+  filtered: Transaction[]
+  onClearFilter: () => void
 }
 
-export default function HomePage({ month, onMonthChange, transactions, categories, accounts, onEdit }: Props) {
+export default function HomePage({ month, onMonthChange, transactions, categories, accounts, onEdit, filter, filtered, onClearFilter }: Props) {
   const sum = total(transactions)
   const budget = categories.reduce((s, c) => s + (c.monthly_budget ?? 0), 0)
   const isExpense = (t: Transaction) => (t.kind ?? 'expense') === 'expense'
-  const uncategorized = transactions.filter((t) => isExpense(t) && t.status === 'confirmed' && !t.category_id)
-  const needsReview = transactions.filter((t) => t.status === 'pending' && (isExpense(t) || t.note === UNPAIRED_NOTE))
-  const [filter, setFilter] = useState<'all' | 'uncategorized' | 'review'>('all')
-  const shown = filter === 'uncategorized' ? uncategorized : filter === 'review' ? needsReview : transactions
+  const shown = filter === 'all' ? transactions : filtered
   const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? '未指定帳戶'
 
   const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -34,6 +34,7 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
 
   return (
     <>
+      {filter === 'all' && <>
       <MonthSwitcher month={month} onChange={onMonthChange} />
       <section className="card hero">
         <p className="label">本月支出</p>
@@ -56,16 +57,14 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
           <div><p className="muted small">{isThisMonth ? '每日平均（至今）' : '每日平均'}</p><p className="num"><Amount value={Math.round(perDay)} /></p></div>
         </div>
       </section>
+      </>}
 
-      {(uncategorized.length > 0 || needsReview.length > 0 || filter !== 'all') && (
-        <div className="chips filter-row">
-          <button className={`chip${filter === 'all' ? ' selected' : ''}`} onClick={() => setFilter('all')}>全部</button>
-          {(uncategorized.length > 0 || filter === 'uncategorized') && (
-            <button className={`chip${filter === 'uncategorized' ? ' selected' : ''}`} onClick={() => setFilter('uncategorized')}>🏷️ 待分類 {uncategorized.length}</button>
-          )}
-          {(needsReview.length > 0 || filter === 'review') && (
-            <button className={`chip${filter === 'review' ? ' selected' : ''}`} onClick={() => setFilter('review')}>⚠️ 待確認 {needsReview.length}</button>
-          )}
+      {filter !== 'all' && (
+        <div className="filter-pill-row">
+          <span className="filter-pill">
+            正在顯示：{filter === 'uncategorized' ? '🏷️ 待分類' : '⚠️ 待確認'}（所有月份）
+            <button aria-label="顯示全部紀錄" onClick={onClearFilter}>✕</button>
+          </span>
         </div>
       )}
 

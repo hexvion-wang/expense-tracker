@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Account, Category, Transaction } from '../lib/types'
-import { fetchBackupData, listAllTransactions } from '../lib/api'
-import { makeBackup, saveFile, stamp, transactionsToCsv } from '../lib/export'
-import { backupOverdue, lastBackupAt, markBackedUp, REMIND_AFTER_DAYS } from '../lib/backupReminder'
+import { listAllTransactions } from '../lib/api'
+import { runFullBackup } from '../lib/backup'
+import { saveFile, stamp, transactionsToCsv } from '../lib/export'
+import { backupOverdue, lastBackupAt, REMIND_AFTER_DAYS } from '../lib/backupReminder'
 import { monthLabel, type Month } from '../lib/money'
 
 interface Props { month: Month; monthTransactions: Transaction[]; categories: Category[]; accounts: Account[] }
@@ -41,9 +42,8 @@ export default function ExportSection({ month, monthTransactions, categories, ac
           📄 匯出全部紀錄（CSV）
         </button>
         <button className="secondary" disabled={busy} onClick={() => run(async () => {
-          const backup = makeBackup(await fetchBackupData())
-          const r = await saveFile(`記帳備份_${stamp()}.json`, JSON.stringify(backup, null, 2), 'application/json')
-          if (r !== 'cancelled') { markBackedUp(); setLast(lastBackupAt()) }
+          const r = await runFullBackup()
+          setLast(lastBackupAt())
           return result(r, '完整備份')
         })}>
           🗄️ 完整備份（JSON）

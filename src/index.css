@@ -245,17 +245,6 @@ button.link.strong { color: var(--accent-text); font-weight: 700; }
 .last4-field { width: 96px; }
 .note-box { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); margin-top: var(--sp-4); }
 
-/* 提示訊息 */
-.toast {
-  background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--chart-3);
-  border-radius: var(--r-md); padding: 10px var(--sp-3); margin-top: var(--sp-3); font-size: 14px; color: var(--text-1);
-}
-.banner {
-  display: block; width: 100%; text-align: left; color: var(--text-1);
-  background: var(--surface-1); border: 1px solid var(--line); border-left: 3px solid var(--warn);
-  border-radius: var(--r-md); padding: 10px var(--sp-3); margin-top: var(--sp-3); font-size: 14px;
-}
-
 /* 鎖定畫面 */
 .lock { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); text-align: center; }
 .lock .lock-icon {
@@ -375,3 +364,41 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
   background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-pill);
   padding: 6px 12px; font-size: 14px; color: var(--text-1);
 }
+
+/* 🔔 通知鈴鐺 */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.bell {
+  position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center;
+  background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; color: var(--text-2); box-shadow: var(--shadow-card);
+}
+/* 徽章用警示黃（和待確認、超出預算同義）；紅橘留給主要按鈕 */
+.bell-badge {
+  position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: var(--r-pill); background: var(--warn); color: var(--on-accent);
+  font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 0 0 3px var(--bg);
+}
+.bell-dot { position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--surface-1); }
+.notice-empty { text-align: center; margin: var(--sp-5) 0; }
+.notice-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.notice {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; text-align: left; color: var(--text-1);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px;
+}
+.notice-backup { align-items: flex-start; }
+.notice-icon { font-size: 20px; width: 36px; height: 36px; display: grid; place-items: center; flex: none; background: var(--surface-1); border-radius: 12px; }
+.notice-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.notice-actions { display: flex; align-items: center; gap: var(--sp-3); margin-top: 6px; }
+.notice-actions .secondary { width: auto; padding: 8px 14px; font-size: 15px; margin: 0; background: var(--surface-1); }
+.chev { color: var(--text-3); font-size: 22px; }
+.notice-recent-title { margin-top: var(--sp-5); color: var(--text-2); }
+.recent-list { list-style: none; margin: 0; padding: 0; }
+.recent-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 2px; font-size: 14px; color: var(--text-2); }
+.recent-list li + li { border-top: 1px solid var(--line); }
+
+/* 從鈴鐺進入的篩選 */
+.filter-pill-row { margin-top: var(--sp-3); }
+.filter-pill {
+  display: inline-flex; align-items: center; gap: var(--sp-2); padding: 6px 6px 6px 14px; font-size: 14px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--text-1);
+}
+.filter-pill button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--surface-3); color: var(--text-1); font-size: 13px; }

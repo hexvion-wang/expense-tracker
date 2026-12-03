@@ -322,3 +322,20 @@ export async function revokeToken(id: string): Promise<void> {
   const { error } = await db().from('ingest_tokens').delete().eq('id', id)
   if (error) throw error
 }
+
+/** 所有月份裡需要你處理的紀錄：待確認（pending），以及沒有分類的支出 */
+export async function listNeedsAttention(): Promise<Transaction[]> {
+  const [pending, uncategorized] = await Promise.all([
+    db().from('transactions').select(TX_COLUMNS).eq('status', 'pending').order('occurred_at', { ascending: false }).limit(200),
+    db().from('transactions').select(TX_COLUMNS).eq('status', 'confirmed').eq('kind', 'expense').is('category_id', null)
+      .order('occurred_at', { ascending: false }).limit(200),
+  ])
+  if (pending.error) throw pending.error
+  if (uncategorized.error) throw uncategorized.error
+  return [...(pending.data ?? []), ...(uncategorized.data ?? [])]
+    .map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) })) as Transaction[]
+}
+
+export const isUncategorized = (t: Transaction) => t.status === 'confirmed' && (t.kind ?? 'expense') === 'expense' && !t.category_id
+/** 待確認：讀不到金額、外幣、可能重複的支出，以及找不到對應入帳的轉出（等待配對中的不算） */
+export const needsReview = (t: Transaction) => t.status === 'pending' && ((t.kind ?? 'expense') === 'expense' || t.note === UNPAIRED_NOTE)

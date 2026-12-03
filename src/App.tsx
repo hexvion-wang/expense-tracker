@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { ensureDefaultCategories } from './lib/seed'
-import { listAccounts, listCategories, listRules, listTransactions, processPending } from './lib/api'
+import { isUncategorized, listAccounts, listCategories, listNeedsAttention, listRules, listTransactions, needsReview, processPending } from './lib/api'
 import { currentMonth, monthRange, type Month } from './lib/money'
 import type { Account, Category, Rule, Transaction } from './lib/types'
 import { getLockSettings, setLockSettings } from './lib/lock'
-import { backupOverdue, lastBackupAt } from './lib/backupReminder'
+import { lastBackupAt } from './lib/backupReminder'
+import { addRecent, attentionCount, backupDue, backupSnoozeUntil, hasUnseen, lastSeenAt, markRecentSeen, overBudget, recentEntries, snoozeBackup } from './lib/notifications'
+import { byCategory } from './lib/report'
+import { runFullBackup } from './lib/backup'
+import Bell from './components/Bell'
 import Login from './components/Login'
 import LockScreen from './components/LockScreen'
 import TransactionForm from './components/TransactionForm'
@@ -98,7 +102,11 @@ function Shell({ email }: { email: string }) {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<Transaction | 'new' | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [attention, setAttention] = useState<Transaction[]>([])
+  const [filter, setFilter] = useState<'all' | 'uncategorized' | 'review'>('all')
+  const [recent, setRecent] = useState(recentEntries())
+  const [seenAt, setSeenAt] = useState(lastSeenAt())
+  const [, setTick] = useState(0) // 備份、稍後提醒等存在手機上的狀態改變後重新計算
   const fail = (e: Error) => setError(e.message)
 
   const loadCategories = useCallback(async () => {
@@ -109,7 +117,10 @@ function Shell({ email }: { email: string }) {
   const loadRules = useCallback(async () => setRules(await listRules()), [])
   const loadTransactions = useCallback(async () => {
     const { start, end } = monthRange(month)
-    setTransactions(await listTransactions(start, end))
+    // 同時更新「所有月份裡需要處理的紀錄」，給鈴鐺與篩選用
+    const [txs, att] = await Promise.all([listTransactions(start, end), listNeedsAttention()])
+    setTransactions(txs)
+    setAttention(att)
   }, [month])
 
   useEffect(() => { loadAccounts().catch(fail); loadRules().catch(fail) }, [loadAccounts, loadRules])
@@ -133,10 +144,8 @@ function Shell({ email }: { email: string }) {
         res.uncategorized && `🏷️ ${res.uncategorized} 筆待分類`,
         res.needsReview && `⚠️ ${res.needsReview} 筆轉出待確認`,
       ].filter(Boolean)
-      if (parts.length) {
-        setToast(`✨ ${parts.join('，')}`)
-        setTimeout(() => setToast(null), 6000)
-      }
+      // 自動記帳結果只記在鈴鐺的「最近」，不跳出提示
+      if (parts.length) setRecent(addRecent(`✨ ${parts.join('，')}`))
     } catch (e) { fail(e as Error) } finally { busyAuto.current = false }
   }, [loadTransactions, loadAccounts])
 
@@ -156,19 +165,40 @@ function Shell({ email }: { email: string }) {
 
   const refreshTxAndAccounts = () => { loadTransactions().catch(fail); loadAccounts().catch(fail) }
   const titles: Record<Tab, string> = { home: '我的記帳本', reports: '報表', assets: '資產', settings: '設定' }
-  const showBackupBanner = tab === 'home' && transactions.length > 0 && backupOverdue(lastBackupAt())
+  const last = lastBackupAt()
+  const uncategorizedList = attention.filter(isUncategorized)
+  const reviewList = attention.filter(needsReview)
+  const over = overBudget(byCategory(transactions, categories))
+  const due = (transactions.length > 0 || attention.length > 0) && backupDue(last, backupSnoozeUntil())
+  const bellData = {
+    uncategorized: uncategorizedList.length,
+    review: reviewList.length,
+    overBudget: over,
+    backupDue: due,
+    daysSinceBackup: last ? Math.floor((Date.now() - last.getTime()) / 86_400_000) : null,
+    recent,
+    unseen: hasUnseen(recent, seenAt),
+    count: attentionCount({ uncategorized: uncategorizedList.length, review: reviewList.length, overBudget: over.length, backup: due }),
+  }
 
   return (
     <>
       <main className="app with-tabs">
-        <h1>{titles[tab]}</h1>
+        <header className="page-head">
+          <h1>{titles[tab]}</h1>
+          <Bell data={bellData}
+            onOpen={() => { markRecentSeen(); setSeenAt(lastSeenAt()) }}
+            onFilter={(f) => { setFilter(f); setTab('home') }}
+            onBudget={() => setTab('reports')}
+            onBackup={async () => { const r = await runFullBackup(); setTick((n) => n + 1); return r === 'cancelled' ? '已取消' : '✅ 完整備份已產生' }}
+            onSnooze={() => { snoozeBackup(); setTick((n) => n + 1) }} />
+        </header>
+        {/* 錯誤訊息直接顯示，不收進鈴鐺 */}
         {error && <p className="error" role="alert">讀取失敗：{error}（如果是新功能，請確認已在 SQL Editor 執行最新的 migration）</p>}
-        {toast && <p className="toast" role="status">{toast}</p>}
-        {showBackupBanner && (
-          <button className="banner" onClick={() => setTab('settings')}>🗄️ 已經一段時間沒有備份了，點這裡到「設定」做完整備份</button>
-        )}
         {tab === 'home' && (
-          <HomePage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} accounts={accounts} onEdit={setForm} />
+          <HomePage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} accounts={accounts} onEdit={setForm}
+            filter={filter} onClearFilter={() => setFilter('all')}
+            filtered={filter === 'uncategorized' ? uncategorizedList : filter === 'review' ? reviewList : []} />
         )}
         {tab === 'reports' && (
           <ReportsPage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} />

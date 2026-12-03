@@ -97,7 +97,7 @@ a { color: var(--text-2); text-underline-offset: 3px; }
 .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amount-dec { color: inherit; }
 /* 只在大字金額（總額、清單金額）把小數縮小；小字裡維持原大小，避免小到看不清 */
-.total .amount-dec, .tx-amount .amount-dec {
+.total .amount-dec, .tx-amount .amount-dec, .donut-total .amount-dec, .trend-value .amount-dec {
   font-size: calc(1em * var(--decimal-scale)); color: var(--text-2); vertical-align: 0.6em; margin-left: 1px; font-weight: 600;
 }
 
@@ -167,7 +167,7 @@ button.link.strong { color: var(--accent-text); font-weight: 700; }
 /* 交易列表 */
 .day-group { margin-top: var(--sp-5); }
 .day { display: flex; justify-content: space-between; font-size: var(--fs-small); color: var(--text-3); font-weight: 600; margin: 0 var(--sp-1) var(--sp-2); }
-.tx-list, .plain-list, .bars { list-style: none; margin: 0; padding: 0; }
+.tx-list, .plain-list { list-style: none; margin: 0; padding: 0; }
 .tx-list { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-card); }
 .tx-list li + li, .plain-list li + li { border-top: 1px solid var(--line); }
 .tx {
@@ -192,25 +192,6 @@ button.link.strong { color: var(--accent-text); font-weight: 700; }
   border-radius: var(--r-pill); padding: 2px var(--sp-2);
 }
 .filter-row { margin-top: var(--sp-3); }
-
-/* 報表：分類橫條（步驟 2 會改成環形圖） */
-.bars li { margin-top: 14px; }
-.bar-label { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: 15px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-.bar-track { height: 8px; background: var(--surface-3); border-radius: var(--r-pill); }
-.bar-fill { height: 100%; background: var(--chart-3); border-radius: var(--r-pill); min-width: 2px; }
-.bars li:first-child .bar-fill { background: var(--chart-1); }
-
-/* 報表：月趨勢直條（步驟 2 會改成折線圖） */
-.columns { display: flex; align-items: flex-end; gap: 10px; height: 160px; margin-top: var(--sp-3); border-bottom: 1px solid var(--line); }
-.column {
-  flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-  background: none; border: 0; padding: 0; position: relative;
-}
-.column-bar { width: 70%; max-width: 28px; background: var(--chart-4); border-radius: 4px 4px 0 0; min-height: 2px; }
-.column:last-child .column-bar, .column.picked .column-bar { background: var(--accent); }
-.column-label { position: absolute; bottom: -22px; font-size: 12px; color: var(--text-3); }
-.columns + * { margin-top: 28px; }
-.card:has(.columns) { padding-bottom: var(--sp-6); }
 
 /* 下方分頁列 */
 .tabbar {
@@ -310,3 +291,25 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
 .hero-stats p { margin: 2px 0; }
 .hero-stats .num { font-size: var(--fs-amount); color: var(--text-1); }
 .day .amount { color: var(--text-2); }
+
+/* 報表：環形圖 */
+.donut-wrap { position: relative; width: 200px; height: 200px; margin: var(--sp-4) auto var(--sp-2); }
+.donut { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.45)); }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.donut-total { font-size: 18px; font-weight: 700; max-width: 128px; text-align: center; }
+.legend { list-style: none; margin: var(--sp-3) 0 0; padding: 0; }
+.legend li { padding: 10px 0; }
+.legend li + li { border-top: 1px solid var(--line); }
+.legend-row { display: flex; align-items: center; gap: 10px; }
+.slice-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.legend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-amt { font-weight: 600; }
+.legend-pct { width: 40px; text-align: right; }
+.legend-budget { margin: 4px 0 0 20px; }
+
+/* 報表：每月支出折線 */
+.trend-readout { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 var(--sp-2); }
+.trend-value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.trend { width: 100%; height: auto; display: block; overflow: visible; }
+.trend-label { font-size: 11px; fill: var(--text-3); font-family: inherit; }
+.trend-label.on { fill: var(--text-1); font-weight: 700; }

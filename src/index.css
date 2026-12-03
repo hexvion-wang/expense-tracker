@@ -313,3 +313,15 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
 .trend { width: 100%; height: auto; display: block; overflow: visible; }
 .trend-label { font-size: 11px; fill: var(--text-3); font-family: inherit; }
 .trend-label.on { fill: var(--text-1); font-weight: 700; }
+
+/* 資產 */
+.ratio { display: flex; gap: 2px; height: 8px; margin: var(--sp-1) 0 var(--sp-3); }
+.ratio > div { border-radius: var(--r-pill); min-width: 4px; }
+.ratio-assets { background: var(--chart-2); }
+.ratio-debts { background: var(--chart-4); }
+.key { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+.key-assets { background: var(--chart-2); }
+.key-debts { background: var(--chart-4); }
+.hero .split { border-top: 0; padding-top: 0; }
+/* 信用卡用橫向卡片形狀，其他帳戶維持方形 */
+.acct-credit_card { width: 44px; height: 30px; border-radius: 7px; font-size: 17px; background: linear-gradient(135deg, var(--surface-3), var(--surface-2)); }

@@ -47,7 +47,18 @@ export default function App() {
     )
   }
   if (loading) return <main className="app"><p className="muted">載入中…</p></main>
-  if (!session) return <main className="app"><h1>我的記帳本</h1><Login client={supabase} /></main>
+  if (!session) {
+    return (
+      <main className="app auth">
+        <div className="brand">
+          <img className="brand-tile" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
+          <h1>我的記帳本</h1>
+          <p className="muted">私人記帳・只有你看得到</p>
+        </div>
+        <Login client={supabase} />
+      </main>
+    )
+  }
   return <LockGate><Shell email={session.user.email ?? ''} /></LockGate>
 }
 

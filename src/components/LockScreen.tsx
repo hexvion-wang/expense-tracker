@@ -21,7 +21,13 @@ export default function LockScreen({ settings, onUnlocked, onSignOut }: {
 
   return (
     <main className="app lock">
-      <div className="lock-icon" aria-hidden>🔒</div>
+      <div className="lock-icon" aria-hidden>
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+          <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+          <circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+        </svg>
+      </div>
       <h1>我的記帳本</h1>
       <p className="muted">已上鎖</p>
       <button className="primary" disabled={busy} onClick={tryUnlock}>{busy ? '驗證中…' : '用 Face ID 解鎖'}</button>

@@ -258,7 +258,10 @@ button.link.strong { color: var(--accent-text); font-weight: 700; }
 
 /* 鎖定畫面 */
 .lock { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); text-align: center; }
-.lock .lock-icon { font-size: 56px; }
+.lock .lock-icon {
+  width: 76px; height: 76px; border-radius: 24px; display: grid; place-items: center; margin-bottom: var(--sp-2);
+  background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--shadow-card); color: var(--text-2);
+}
 .lock button.primary { max-width: 320px; margin-top: var(--sp-4); }
 
 /* 設定：捷徑 */
@@ -359,3 +362,16 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
 .scroll-row::-webkit-scrollbar { display: none; }
 .scroll-row .chip { flex: none; }
 .scroll-row { position: relative; }
+
+/* 登入 */
+.auth { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+.brand { text-align: center; margin-bottom: var(--sp-2); }
+.brand-tile { width: 72px; height: 72px; border-radius: 20px; display: block; margin: 0 auto var(--sp-3); box-shadow: var(--shadow-raised); border: 1px solid var(--line); }
+.brand h1 { margin: 0; }
+.auth .card h2 { margin-bottom: var(--sp-1); }
+
+/* 卡片標題列與區塊標題的「＋ 新增…」：小膠囊按鈕 */
+.card > .row-between button.link, .section-head button.link {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-pill);
+  padding: 6px 12px; font-size: 14px; color: var(--text-1);
+}

@@ -21,12 +21,12 @@ describe('transactionsToCsv', () => {
   it('產生含 BOM、標題列與中文欄位的 CSV', () => {
     const tx: Transaction = {
       id: '1', amount: 650, currency: 'TWD', merchant: 'Anthropic', note: 'Claude, 月費', category_id: 'sub',
-      source: 'applepay', status: 'confirmed', raw_text: null, occurred_at: new Date(2026, 10, 5, 9, 7).toISOString(), account_id: 'card',
+      source: 'applepay', status: 'confirmed', raw_text: null, occurred_at: new Date(2026, 10, 5, 9, 7).toISOString(), account_id: 'card', kind: 'expense',
     }
     const csv = transactionsToCsv([tx], [{ id: 'sub', name: '訂閱服務', icon: '', monthly_budget: null, sort_order: 0 }],
       [{ id: 'card', name: '中信卡', type: 'credit_card' }])
-    expect(csv.startsWith('﻿日期,時間,金額')).toBe(true)
-    expect(csv).toContain('2026-11-05,09:07,650,TWD,訂閱服務,Anthropic,"Claude, 月費",中信卡,信用卡,Apple Pay,已確認\r\n')
+    expect(csv.startsWith('﻿日期,時間,種類,金額')).toBe(true)
+    expect(csv).toContain('2026-11-05,09:07,支出,650,TWD,訂閱服務,Anthropic,"Claude, 月費",中信卡,信用卡,Apple Pay,已確認\r\n')
   })
 })
 

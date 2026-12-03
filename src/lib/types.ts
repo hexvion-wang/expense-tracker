@@ -6,7 +6,10 @@ export interface Category {
   sort_order: number
 }
 
-export type Source = 'manual' | 'applepay' | 'sms' | 'ocr' | 'email' | 'quick'
+export type Source = 'manual' | 'applepay' | 'sms' | 'ocr' | 'email' | 'quick' | 'push'
+
+/** 支出／轉入／轉出（轉入轉出不算支出，只影響帳戶餘額） */
+export type Kind = 'expense' | 'transfer_in' | 'transfer_out'
 
 export interface Transaction {
   id: string
@@ -20,9 +23,10 @@ export interface Transaction {
   raw_text: string | null
   occurred_at: string
   account_id: string | null
+  kind: Kind
 }
 
-export type TransactionInput = Pick<Transaction, 'amount' | 'merchant' | 'note' | 'category_id' | 'occurred_at' | 'account_id'> & { raw_text?: string | null }
+export type TransactionInput = Pick<Transaction, 'amount' | 'merchant' | 'note' | 'category_id' | 'occurred_at' | 'account_id'> & { raw_text?: string | null; kind?: Kind }
 
 export type AccountType = 'bank' | 'credit_card' | 'e_wallet' | 'cash' | 'other'
 

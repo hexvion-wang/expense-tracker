@@ -194,3 +194,5 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .paste-box .fit { margin-top: 0; min-width: 0; }
 .paste-box button.secondary { width: auto; flex: 1; }
 button.secondary.center { text-align: center; }
+.filter-row { margin-top: 12px; }
+.tx.transfer .tx-title { color: var(--muted); }

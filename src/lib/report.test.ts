@@ -8,11 +8,17 @@ const cats: Category[] = [
 ]
 let n = 0
 const tx = (amount: number | null, category_id: string | null, occurred_at = '2026-11-10T04:00:00Z', status: Transaction['status'] = 'confirmed'): Transaction =>
-  ({ id: String(n++), amount, currency: 'TWD', merchant: null, note: null, category_id, source: 'manual', status, raw_text: null, occurred_at, account_id: null })
+  ({ id: String(n++), amount, currency: 'TWD', merchant: null, note: null, category_id, source: 'manual', status, raw_text: null, occurred_at, account_id: null, kind: 'expense' })
 
 describe('total', () => {
   it('不計入待確認或沒有金額的交易', () => {
     expect(total([tx(100, 'food'), tx(50, null), tx(null, null, undefined, 'pending'), tx(999, 'food', undefined, 'pending')])).toBe(150)
+  })
+})
+
+describe('轉入轉出不算支出', () => {
+  it('total 排除 transfer_in／transfer_out', () => {
+    expect(total([tx(100, 'food'), { ...tx(5000, null), kind: 'transfer_out' }, { ...tx(5000, null), kind: 'transfer_in' }])).toBe(100)
   })
 })
 

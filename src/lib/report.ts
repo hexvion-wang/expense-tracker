@@ -1,7 +1,8 @@
 import type { Category, Transaction } from './types'
 import { addMonths, type Month } from './money'
 
-const counted = (t: Transaction) => t.status === 'confirmed' && t.amount != null
+// 只計算已確認的「支出」；轉入、轉出不算
+const counted = (t: Transaction) => t.status === 'confirmed' && t.amount != null && (t.kind ?? 'expense') === 'expense'
 
 export function total(txs: Transaction[]): number {
   return txs.filter(counted).reduce((s, t) => s + (t.amount ?? 0), 0)

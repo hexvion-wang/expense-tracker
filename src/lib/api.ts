@@ -2,11 +2,12 @@ import { supabase } from './supabase'
 import type { Account, Category, Rule, Transaction, TransactionInput } from './types'
 import { findRule } from './rules'
 import { matchAccount, parseBankCategory, parseText } from './parser'
+import { classifyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
 import { generateToken, sha256Hex } from './tokens'
 
 const db = () => supabase!
 
-const TX_COLUMNS = 'id, amount, currency, merchant, note, category_id, source, status, raw_text, occurred_at, account_id'
+const TX_COLUMNS = 'id, amount, currency, merchant, note, category_id, source, status, raw_text, occurred_at, account_id, kind'
 
 export async function listCategories(): Promise<Category[]> {
   const { data, error } = await db().from('categories').select('id, name, icon, monthly_budget, sort_order').order('sort_order')
@@ -24,7 +25,9 @@ export async function listTransactions(start: string, end: string): Promise<Tran
 
 export async function saveTransaction(input: TransactionInput, id?: string): Promise<void> {
   // 手動填好金額的交易，一律視為已確認
-  const row = { ...input, status: input.amount != null ? 'confirmed' : 'pending' }
+  const kind = input.kind ?? 'expense'
+  // 轉入／轉出不記分類與商家
+  const row = { ...input, kind, ...(kind !== 'expense' ? { category_id: null, merchant: null } : {}), status: input.amount != null ? 'confirmed' : 'pending' }
   const { error } = id
     ? await db().from('transactions').update(row).eq('id', id)
     : await db().from('transactions').insert({ ...row, source: 'manual' })
@@ -109,7 +112,7 @@ export async function deleteRule(id: string): Promise<void> {
 export async function applyRulesToUncategorized(rules: Rule[]): Promise<number> {
   const txs = await listAllTransactions()
   let updated = 0
-  for (const t of txs.filter((x) => x.category_id == null)) {
+  for (const t of txs.filter((x) => x.category_id == null && (x.kind ?? 'expense') === 'expense')) {
     const r = findRule(rules, t.merchant, t.raw_text)
     if (!r) continue
     const patch: Partial<Transaction> = { category_id: r.category_id }
@@ -147,64 +150,155 @@ export async function listAllTransactions(): Promise<Transaction[]> {
     .map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) }))
 }
 
-// ---------- 自動記帳：處理捷徑送進來的待確認紀錄 ----------
-export interface ProcessResult { confirmed: number; duplicates: number; failed: number }
+// ---------- 自動記帳：處理捷徑、Email、推播送進來的紀錄 ----------
+export interface ProcessResult {
+  confirmed: number // 新增的支出
+  merged: number // 和既有紀錄合併
+  transfers: number // 轉入／轉出
+  uncategorized: number // 新增但待分類
+  needsReview: number // 轉出找不到對應入帳，等你確認
+  ignored: number // 廣告、外幣等，已刪除
+  failed: number // 讀不到金額，留在待確認
+}
 
 const DUP_WINDOW_MS = 15 * 60_000
+const PAIR_WINDOW_MS = 30 * 60_000
+export const PAIRING_NOTE = '⏳ 等待配對（自己帳戶互轉會自動完成）'
+export const PAIRED_NOTE = '↔ 自己帳戶互轉'
+export const UNPAIRED_NOTE = '⚠️ 這筆轉出沒有對應的入帳：轉給別人（例如還朋友錢）請選「支出」並選分類；不是的話選「轉出（不算支出）」，再按儲存'
 
-/** 解讀「還沒有金額」的自動紀錄：讀金額與商家 → 套用規則 → 對應帳戶 → 檢查重複 */
+const near = (iso: string, ms: number) => {
+  const at = new Date(iso).getTime()
+  return [new Date(at - ms).toISOString(), new Date(at + ms).toISOString()] as const
+}
+
+/** 解讀「還沒有金額」的自動紀錄，並處理轉帳配對 */
 export async function processPending(rules: Rule[], accounts: Account[], categories: Category[]): Promise<ProcessResult> {
   const { data, error } = await db().from('transactions').select(TX_COLUMNS)
-    .eq('status', 'pending').is('amount', null).neq('source', 'manual').limit(200)
+    .eq('status', 'pending').is('amount', null).neq('source', 'manual')
+    .order('occurred_at', { ascending: true }).limit(200)
   if (error) throw error
-  const result: ProcessResult = { confirmed: 0, duplicates: 0, failed: 0 }
-  const fallback = categories.find((c) => c.name === '其他')?.id ?? null
+  const r: ProcessResult = { confirmed: 0, merged: 0, transfers: 0, uncategorized: 0, needsReview: 0, ignored: 0, failed: 0 }
 
   for (const t of (data ?? []) as Transaction[]) {
     const text = t.raw_text ?? ''
-    // 以「收到的時間」為基準解讀日期（而不是打開 App 的時間）
-    const p = parseText(text, t.source, new Date(t.occurred_at))
-    if (p.amount == null) { result.failed++; continue }
-    if (p.currency !== 'TWD') {
-      // 外幣：先記下商家與原幣金額，台幣金額等帳單出來再手動填
-      if (!t.note) {
-        await db().from('transactions').update({ merchant: p.merchant, note: `外幣 ${p.currency} ${p.amount}，請填入台幣金額` }).eq('id', t.id)
-      }
-      result.failed++
+    const kind: NoticeKind = t.source === 'push' ? classifyNotice(text) : 'expense'
+    if (kind === 'ignore') {
+      // 廣告、外幣、無關通知：整筆刪除，不保留原文
+      await mustOk(db().from('transactions').delete().eq('id', t.id))
+      r.ignored++
       continue
     }
-    const rule = findRule(rules, p.merchant, text)
+    // 以「收到的時間」為基準解讀日期（而不是打開 App 的時間）
+    const p = parseText(text, t.source, new Date(t.occurred_at))
+    if (p.amount == null) { r.failed++; continue }
+    if (p.currency !== 'TWD') {
+      // 外幣：先記下商家與原幣金額，台幣金額等帳單出來再手動填
+      if (!t.note) await mustOk(db().from('transactions').update({ merchant: p.merchant, note: `外幣 ${p.currency} ${p.amount}，請填入台幣金額` }).eq('id', t.id))
+      r.failed++
+      continue
+    }
     const occurredAt = p.occurredAt ?? t.occurred_at
-    const patch = {
-      amount: p.amount,
-      merchant: p.merchant,
-      // 優先順序：你的規則 → 銀行信件的消費類別（名稱和你的分類相同時）→「其他」
-      category_id: rule?.category_id ?? categories.find((c) => c.name === parseBankCategory(text))?.id ?? fallback,
-      account_id: rule?.account_id ?? matchAccount(text, accounts),
-      note: rule?.note_template ?? null,
-      occurred_at: occurredAt,
-      status: 'confirmed' as Transaction['status'],
-      // 讀出金額後原文就用不到了：清掉（資料庫的 006 觸發器也會再清一次）
-      raw_text: null,
+    const rule = kind === 'expense' ? findRule(rules, p.merchant, text) : null
+    const accountId = rule?.account_id ?? matchAccount(text, accounts) ?? matchNoticeAccount(text, kind, accounts)
+
+    if (kind !== 'expense') {
+      // 轉入／轉出：不記對象或商家（避免存到別人的姓名）
+      const [from, to] = near(occurredAt, DUP_WINDOW_MS)
+      let dupQ = db().from('transactions').select('id').eq('kind', kind).eq('amount', p.amount).neq('id', t.id).gte('occurred_at', from).lt('occurred_at', to)
+      dupQ = accountId ? dupQ.eq('account_id', accountId) : dupQ.is('account_id', null)
+      const { data: same, error: e1 } = await dupQ.limit(1)
+      if (e1) throw e1
+      if (same?.length) {
+        await mustOk(db().from('transactions').delete().eq('id', t.id))
+        r.merged++
+        continue
+      }
+      await mustOk(db().from('transactions').update({
+        amount: p.amount, kind, account_id: accountId, merchant: null, category_id: null, raw_text: null, occurred_at: occurredAt,
+        status: kind === 'transfer_in' ? 'confirmed' : 'pending',
+        note: kind === 'transfer_out' ? PAIRING_NOTE : null,
+      }).eq('id', t.id))
+      r.transfers++
+      continue
     }
-    // 重複檢查：15 分鐘內已有同金額的紀錄（例如 Apple Pay 和銀行簡訊各送一次）
-    const at = new Date(occurredAt).getTime()
-    const { data: dups, error: e2 } = await db().from('transactions').select('id')
-      .eq('amount', p.amount).eq('status', 'confirmed').neq('id', t.id)
-      .gte('occurred_at', new Date(at - DUP_WINDOW_MS).toISOString())
-      .lt('occurred_at', new Date(at + DUP_WINDOW_MS).toISOString()).limit(1)
+
+    // 支出：分類依序用你的規則 → 銀行信件的消費類別（同名時）→ 留空＝待分類
+    const categoryId = rule?.category_id ?? categories.find((c) => c.name === parseBankCategory(text))?.id ?? null
+    const note = rule?.note_template ?? null
+    let finalAccount = accountId
+
+    // 15 分鐘內同金額的支出 → 自動合併：補上對方缺少的資訊，刪掉這筆
+    const [from, to] = near(occurredAt, DUP_WINDOW_MS)
+    const { data: dups, error: e2 } = await db().from('transactions').select(TX_COLUMNS)
+      .eq('kind', 'expense').eq('amount', p.amount).eq('status', 'confirmed').neq('id', t.id)
+      .gte('occurred_at', from).lt('occurred_at', to).order('occurred_at').limit(1)
     if (e2) throw e2
-    if (dups && dups.length > 0) {
-      patch.status = 'pending'
-      patch.note = '⚠️ 可能與同時間的另一筆重複：確認不是重複就按儲存，重複的話請刪除'
-      result.duplicates++
+    const dup = (dups?.[0] ?? null) as Transaction | null
+    if (dup) {
+      const fill: Partial<Transaction> = {}
+      if (!dup.merchant && p.merchant) fill.merchant = p.merchant
+      if (!dup.account_id && accountId) fill.account_id = accountId
+      if (!dup.category_id && categoryId) fill.category_id = categoryId
+      if (!dup.note && note) fill.note = note
+      if (Object.keys(fill).length) await mustOk(db().from('transactions').update(fill).eq('id', dup.id))
+      await mustOk(db().from('transactions').delete().eq('id', t.id))
+      finalAccount = dup.account_id ?? accountId
+      r.merged++
     } else {
-      result.confirmed++
+      await mustOk(db().from('transactions').update({
+        amount: p.amount, merchant: p.merchant, category_id: categoryId, account_id: accountId, note,
+        occurred_at: occurredAt, status: 'confirmed', kind: 'expense', raw_text: null,
+      }).eq('id', t.id))
+      r.confirmed++
+      if (!categoryId) r.uncategorized++
     }
-    const { error: e3 } = await db().from('transactions').update(patch).eq('id', t.id)
-    if (e3) throw e3
+
+    // LINE 錢包「付款後餘額」→ 校正電子錢包餘額（只記差額，不把餘額數字寫進備註）
+    const balanceAfter = parseBalanceAfter(text)
+    const acc = accounts.find((a) => a.id === finalAccount)
+    if (balanceAfter != null && acc?.type === 'e_wallet') {
+      const { data: b, error: e3 } = await db().from('account_balances').select('balance').eq('id', acc.id).single()
+      if (e3) throw e3
+      const delta = Math.round((balanceAfter - Number(b?.balance ?? 0)) * 100) / 100
+      if (Math.abs(delta) >= 0.01) await addAdjustment(acc.id, delta, 'LINE 錢包餘額同步')
+    }
   }
-  return result
+
+  r.needsReview = await pairTransfers()
+  return r
+}
+
+/**
+ * 轉出配對：30 分鐘內自己另一個帳戶有同金額入帳 → 自己互轉，自動完成；
+ * 超過 30 分鐘仍找不到 → 標記讓你確認（可能是轉給別人）。回傳待確認筆數。
+ */
+async function pairTransfers(): Promise<number> {
+  const { data: outs, error } = await db().from('transactions').select(TX_COLUMNS)
+    .eq('kind', 'transfer_out').eq('status', 'pending').limit(100)
+  if (error) throw error
+  let review = 0
+  for (const out of (outs ?? []) as Transaction[]) {
+    if (out.amount == null) continue
+    const [from, to] = near(out.occurred_at, PAIR_WINDOW_MS)
+    const { data: ins, error: e1 } = await db().from('transactions').select('id, account_id, note')
+      .eq('kind', 'transfer_in').eq('amount', out.amount).gte('occurred_at', from).lt('occurred_at', to).limit(10)
+    if (e1) throw e1
+    const match = (ins ?? []).find((i) => i.note !== PAIRED_NOTE && (!out.account_id || i.account_id !== out.account_id))
+    if (match) {
+      await mustOk(db().from('transactions').update({ note: PAIRED_NOTE }).eq('id', match.id))
+      await mustOk(db().from('transactions').update({ note: PAIRED_NOTE, status: 'confirmed' }).eq('id', out.id))
+    } else if (Date.now() - new Date(out.occurred_at).getTime() > PAIR_WINDOW_MS) {
+      if (out.note !== UNPAIRED_NOTE) await mustOk(db().from('transactions').update({ note: UNPAIRED_NOTE }).eq('id', out.id))
+      review++
+    }
+  }
+  return review
+}
+
+async function mustOk(q: PromiseLike<{ error: unknown }>): Promise<void> {
+  const { error } = await q
+  if (error) throw error
 }
 
 // ---------- 捷徑 token ----------

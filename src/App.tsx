@@ -112,10 +112,19 @@ function Shell({ email }: { email: string }) {
     try {
       const [r, a, c] = await Promise.all([listRules(), listAccounts(), listCategories()])
       const res = await processPending(r, a, c)
-      if (res.confirmed + res.duplicates > 0) {
+      if (res.confirmed + res.merged + res.transfers + res.ignored > 0 || res.needsReview > 0) {
         await Promise.all([loadTransactions(), loadAccounts()])
-        setToast(`✨ 已自動記帳 ${res.confirmed} 筆${res.duplicates ? `，${res.duplicates} 筆可能重複待確認` : ''}`)
-        setTimeout(() => setToast(null), 5000)
+      }
+      const parts = [
+        res.confirmed && `已自動記帳 ${res.confirmed} 筆`,
+        res.merged && `合併重複 ${res.merged} 筆`,
+        res.transfers && `轉帳 ${res.transfers} 筆`,
+        res.uncategorized && `🏷️ ${res.uncategorized} 筆待分類`,
+        res.needsReview && `⚠️ ${res.needsReview} 筆轉出待確認`,
+      ].filter(Boolean)
+      if (parts.length) {
+        setToast(`✨ ${parts.join('，')}`)
+        setTimeout(() => setToast(null), 6000)
       }
     } catch (e) { fail(e as Error) } finally { busyAuto.current = false }
   }, [loadTransactions, loadAccounts])
@@ -148,7 +157,7 @@ function Shell({ email }: { email: string }) {
           <button className="banner" onClick={() => setTab('settings')}>🗄️ 已經一段時間沒有備份了，點這裡到「設定」做完整備份</button>
         )}
         {tab === 'home' && (
-          <HomePage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} onEdit={setForm} />
+          <HomePage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} accounts={accounts} onEdit={setForm} />
         )}
         {tab === 'reports' && (
           <ReportsPage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} />

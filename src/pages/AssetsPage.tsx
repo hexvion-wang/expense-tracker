@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Account, AccountType } from '../lib/types'
 import { ACCOUNT_TYPES } from '../lib/types'
 import { formatTWD } from '../lib/money'
+import Amount from '../components/Amount'
 import { addAdjustment, deleteAccount, saveAccount } from '../lib/api'
 import { hasLongNumber, SENSITIVE_HINT } from '../lib/sensitive'
 
@@ -20,12 +21,24 @@ export default function AssetsPage({ accounts, onChanged }: Props) {
 
   return (
     <>
-      <section className="card">
+      <section className="card hero">
         <p className="label">淨資產</p>
-        <p className="total">{formatTWD(assets + debts)}</p>
+        <p className="total"><Amount value={assets + debts} /></p>
+        {assets - debts > 0 && (
+          <div className="ratio" role="img" aria-label={`資產 ${formatTWD(assets)}，負債 ${formatTWD(-debts)}`}>
+            <div className="ratio-assets" style={{ flexGrow: assets }} />
+            {debts < 0 && <div className="ratio-debts" style={{ flexGrow: -debts }} />}
+          </div>
+        )}
         <div className="split">
-          <div><p className="label small">資產</p><p className="num">{formatTWD(assets)}</p></div>
-          <div><p className="label small">負債</p><p className="num">{formatTWD(-debts)}</p></div>
+          <div>
+            <p className="label small"><span className="key key-assets" aria-hidden />資產</p>
+            <p className="num"><Amount value={assets} /></p>
+          </div>
+          <div>
+            <p className="label small"><span className="key key-debts" aria-hidden />負債{assets > 0 && debts < 0 && <span className="muted">（負債比 {Math.round((-debts / assets) * 100)}%）</span>}</p>
+            <p className="num"><Amount value={-debts} /></p>
+          </div>
         </div>
       </section>
 
@@ -42,17 +55,17 @@ export default function AssetsPage({ accounts, onChanged }: Props) {
           if (list.length === 0) return null
           return (
             <section key={type} className="day-group">
-              <h3 className="day">{ACCOUNT_TYPES[type].label}<span>{formatTWD(list.filter((a) => !a.archived).reduce((s, a) => s + a.balance, 0))}</span></h3>
+              <h3 className="day">{ACCOUNT_TYPES[type].label}<Amount value={list.filter((a) => !a.archived).reduce((s, a) => s + a.balance, 0)} /></h3>
               <ul className="tx-list">
                 {list.map((a) => (
                   <li key={a.id} className="account-row">
                     <button className="tx" onClick={() => setEditing(a)}>
-                      <span className="tx-icon" aria-hidden>{ACCOUNT_TYPES[a.type].icon}</span>
+                      <span className={`tx-icon acct-tile acct-${a.type}`} aria-hidden>{ACCOUNT_TYPES[a.type].icon}</span>
                       <span className="tx-main">
                         <span className="tx-title">{a.name}{a.archived && '（已封存）'}</span>
                         <span className="tx-sub">{[a.institution, a.last4 && `末四碼 ${a.last4}`].filter(Boolean).join(' · ')}</span>
                       </span>
-                      <span className={`tx-amount${a.balance < 0 ? ' neg' : ''}`}>{formatTWD(a.balance)}</span>
+                      <span className="tx-amount"><Amount value={a.balance} /></span>
                     </button>
                     <button className="adjust-btn" onClick={() => setAdjusting(a)}>校正</button>
                   </li>

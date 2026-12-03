@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: '記帳',
         description: '個人記帳 App，支援 iOS 捷徑自動記帳',
         lang: 'zh-Hant-TW',
-        theme_color: '#0f766e',
-        background_color: '#ffffff',
+        theme_color: '#08090B',
+        background_color: '#08090B',
         display: 'standalone',
         start_url: '.',
         icons: [

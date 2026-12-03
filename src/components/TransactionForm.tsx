@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Account, Category, Kind, Rule, Transaction } from '../lib/types'
 import { ACCOUNT_TYPES } from '../lib/types'
@@ -37,6 +37,13 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   const [pasted, setPasted] = useState('')
   const [pasteResult, setPasteResult] = useState<string | null>(null)
   const activeAccounts = accounts.filter((a) => !a.archived || a.id === accountId)
+  // 帳戶列可以左右捲動：打開時把已選的帳戶捲到看得見的位置
+  const accountRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = accountRow.current
+    const sel = row?.querySelector<HTMLElement>('.selected')
+    if (row && sel) row.scrollLeft = sel.offsetLeft - row.clientWidth / 2 + sel.offsetWidth / 2
+  }, [])
 
   /** 貼上通知或簡訊文字 → 讀出金額、商家、時間、付款帳戶，並套用規則 */
   function recognize(text: string) {
@@ -151,10 +158,10 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
 
         <div className="field">
           <span className="label">種類</span>
-          <div className="chips">
-            {([['expense', '💸 支出'], ['transfer_out', '↗️ 轉出（不算支出）'], ['transfer_in', '↙️ 轉入']] as const).map(([k, label]) => (
+          <div className="segmented" role="group" aria-label="種類">
+            {([['expense', '💸 支出', ''], ['transfer_out', '↗️ 轉出', '（不算支出）'], ['transfer_in', '↙️ 轉入', '']] as const).map(([k, label, sub]) => (
               <button type="button" key={k} aria-pressed={kind === k} className={`chip${kind === k ? ' selected' : ''}`} onClick={() => setKind(k)}>
-                {label}
+                {label}{sub && <small>{sub}</small>}
               </button>
             ))}
           </div>
@@ -163,9 +170,12 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
         {editing?.raw_text && <p className="raw">原始內容：{editing.raw_text}</p>}
 
         <label className="field">
-          <span className="label">金額（NT$）</span>
-          <input className="amount-input" inputMode="decimal" autoFocus={!editing} placeholder="0"
-            value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <span className="label">金額</span>
+          <span className="amount-field">
+            <span className="amount-prefix" aria-hidden>NT$</span>
+            <input className="amount-input" inputMode="decimal" autoFocus={!editing} placeholder="0" aria-label="金額（NT$）"
+              value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </span>
         </label>
 
         {isExpense && <label className="field">
@@ -176,12 +186,12 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
 
         {isExpense && <div className="field">
           <span className="label">分類{!categoryId && '（未選擇時歸到「其他」）'}</span>
-          <div className="chips">
+          <div className="cat-grid">
             {categories.map((c) => (
               <button type="button" key={c.id} aria-pressed={c.id === categoryId}
-                className={`chip${c.id === categoryId ? ' selected' : ''}`}
+                className={`chip cat-tile${c.id === categoryId ? ' selected' : ''}`}
                 onClick={() => { setCategoryId(c.id); setTouched((t) => ({ ...t, category: true })) }}>
-                {c.icon} {c.name}
+                <span className="cat-icon">{c.icon}</span> <span className="cat-name">{c.name}</span>
               </button>
             ))}
           </div>
@@ -190,7 +200,7 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
         {activeAccounts.length > 0 && (
           <div className="field">
             <span className="label">{isExpense ? '付款帳戶（選填，會自動扣餘額）' : kind === 'transfer_out' ? '從哪個帳戶轉出' : '轉入哪個帳戶'}</span>
-            <div className="chips">
+            <div className="chips scroll-row" ref={accountRow}>
               <button type="button" aria-pressed={accountId == null} className={`chip${accountId == null ? ' selected' : ''}`}
                 onClick={() => { setAccountId(null); setTouched((t) => ({ ...t, account: true })) }}>不指定</button>
               {activeAccounts.map((a) => (

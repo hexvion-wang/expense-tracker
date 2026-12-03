@@ -325,3 +325,37 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
 .hero .split { border-top: 0; padding-top: 0; }
 /* 信用卡用橫向卡片形狀，其他帳戶維持方形 */
 .acct-credit_card { width: 44px; height: 30px; border-radius: 7px; font-size: 17px; background: linear-gradient(135deg, var(--surface-3), var(--surface-2)); }
+
+/* 新增／編輯表單 */
+.sheet::before {
+  content: ''; display: block; width: 40px; height: 5px; margin: 2px auto 4px;
+  border-radius: var(--r-pill); background: var(--surface-3);
+}
+.segmented {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-top: 6px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-inset);
+}
+.segmented .chip {
+  border: 0; background: transparent; border-radius: 12px; padding: 9px 4px; font-size: 15px; line-height: 1.25;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.segmented .chip small { font-size: 11px; color: var(--text-3); font-weight: 400; }
+/* 選中：凸起的灰塊＋底部重點色短線＋粗體（不只靠顏色） */
+.segmented .chip.selected { background: var(--surface-3); box-shadow: var(--shadow-card), inset 0 -2px 0 var(--accent); }
+.amount-field { position: relative; display: block; margin-top: var(--sp-1); }
+.amount-prefix {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  font-size: 17px; font-weight: 600; color: var(--text-3); pointer-events: none;
+}
+.amount-field .amount-input { margin-top: 0; padding: 14px 14px 14px 58px; font-size: 32px; }
+.cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: 6px; }
+.cat-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px;
+  border-radius: var(--r-md); font-size: 13px; min-width: 0;
+}
+.cat-icon { font-size: 22px; line-height: 1; }
+.cat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scroll-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; margin-right: -20px; padding-right: 20px; }
+.scroll-row::-webkit-scrollbar { display: none; }
+.scroll-row .chip { flex: none; }
+.scroll-row { position: relative; }

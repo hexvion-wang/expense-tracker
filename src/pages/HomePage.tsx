@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { Account, Category, Transaction } from '../lib/types'
 import { UNPAIRED_NOTE } from '../lib/api'
-import { formatTWD, type Month } from '../lib/money'
+import type { Month } from '../lib/money'
+import Amount from '../components/Amount'
 import { groupByDay, total } from '../lib/report'
 import MonthSwitcher from '../components/MonthSwitcher'
 
@@ -24,22 +25,36 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
   const shown = filter === 'uncategorized' ? uncategorized : filter === 'review' ? needsReview : transactions
   const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? '未指定帳戶'
 
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const expenseCount = transactions.filter((t) => isExpense(t) && t.status === 'confirmed' && t.amount != null).length
+  const now = new Date()
+  const isThisMonth = month.year === now.getFullYear() && month.month === now.getMonth() + 1
+  const days = isThisMonth ? now.getDate() : new Date(month.year, month.month, 0).getDate()
+  const perDay = expenseCount ? sum / days : 0
+
   return (
     <>
       <MonthSwitcher month={month} onChange={onMonthChange} />
-      <section className="card">
+      <section className="card hero">
         <p className="label">本月支出</p>
-        <p className="total">{formatTWD(sum)}</p>
+        <p className="total"><Amount value={sum} /></p>
         {budget > 0 && (
           <>
             <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={sum}>
               <div className={`meter-fill${sum > budget ? ' over' : ''}`} style={{ width: `${Math.min(100, (sum / budget) * 100)}%` }} />
             </div>
-            <p className="muted small">
-              {sum > budget ? `⚠️ 超出預算 ${formatTWD(sum - budget)}` : `預算剩餘 ${formatTWD(budget - sum)}`}（總預算 {formatTWD(budget)}）
+            <p className="small hero-budget">
+              {sum > budget
+                ? <span className="warn">⚠️ 超出預算 <Amount value={sum - budget} /></span>
+                : <span className="label">預算剩餘 <Amount value={budget - sum} /></span>}
+              <span className="muted">總預算 <Amount value={budget} /></span>
             </p>
           </>
         )}
+        <div className="hero-stats">
+          <div><p className="muted small">筆數</p><p className="num">{expenseCount}</p></div>
+          <div><p className="muted small">{isThisMonth ? '每日平均（至今）' : '每日平均'}</p><p className="num"><Amount value={Math.round(perDay)} /></p></div>
+        </div>
       </section>
 
       {(uncategorized.length > 0 || needsReview.length > 0 || filter !== 'all') && (
@@ -59,10 +74,11 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
       ) : (
         groupByDay(shown).map((g) => (
           <section key={g.day} className="day-group">
-            <h3 className="day">{g.day}<span>{formatTWD(total(g.items))}</span></h3>
+            <h3 className="day">{g.day}<Amount value={total(g.items)} /></h3>
             <ul className="tx-list">
               {g.items.map((t) => {
                 const c = categories.find((x) => x.id === t.category_id)
+                const systemNote = /^(⚠️|⏳|↔)/.test(t.note ?? '') ? t.note : null
                 if (!isExpense(t)) {
                   const out = t.kind === 'transfer_out'
                   return (
@@ -71,27 +87,28 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
                         <span className="tx-icon" aria-hidden>{out ? '↗️' : '↙️'}</span>
                         <span className="tx-main">
                           <span className="tx-title">{out ? '轉出' : '轉入'} · {accountName(t.account_id)}</span>
-                          <span className="tx-sub">{t.note ?? ''}</span>
+                          <span className="tx-sub">{[systemNote ?? t.note, fmtTime(t.occurred_at)].filter(Boolean).join(' · ')}</span>
                         </span>
-                        <span className="tx-amount muted">
-                          {t.note === UNPAIRED_NOTE ? <span className="badge">待確認</span> : `${out ? '−' : '+'}${formatTWD(t.amount ?? 0)}`}
+                        <span className="tx-amount">
+                          {t.note === UNPAIRED_NOTE ? <span className="badge">待確認</span> : <Amount value={t.amount ?? 0} sign={out ? '−' : '+'} />}
                         </span>
                       </button>
                     </li>
                   )
                 }
+                const sub = systemNote
+                  ? [systemNote]
+                  : [t.merchant ? c?.name ?? '🏷️ 待分類' : null, t.account_id ? accountName(t.account_id) : null, fmtTime(t.occurred_at), t.note]
                 return (
                   <li key={t.id}>
                     <button className="tx" onClick={() => onEdit(t)}>
                       <span className="tx-icon" aria-hidden>{c?.icon ?? '🏷️'}</span>
                       <span className="tx-main">
                         <span className="tx-title">{t.merchant || c?.name || '待分類'}</span>
-                        <span className="tx-sub">
-                          {t.merchant ? c?.name ?? '🏷️ 待分類' : ''}{t.note ? `${t.merchant ? ' · ' : ''}${t.note}` : ''}
-                        </span>
+                        <span className="tx-sub">{sub.filter(Boolean).join(' · ')}</span>
                       </span>
                       <span className="tx-amount">
-                        {t.status === 'pending' ? <span className="badge">待確認</span> : formatTWD(t.amount ?? 0)}
+                        {t.status === 'pending' ? <span className="badge">待確認</span> : <Amount value={t.amount ?? 0} />}
                       </span>
                     </button>
                   </li>

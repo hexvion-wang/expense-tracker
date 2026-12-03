@@ -67,7 +67,7 @@ body { margin: 0; background: var(--bg); color: var(--text-1); font-size: var(--
   max-width: 560px; margin: 0 auto;
   padding: calc(env(safe-area-inset-top) + var(--sp-4)) var(--sp-4) calc(env(safe-area-inset-bottom) + var(--sp-5));
 }
-.app.with-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
+.app.with-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + 100px); }
 h1 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-title); font-weight: 700; letter-spacing: 0.01em; }
 h2 { font-size: var(--fs-amount); font-weight: 600; margin: 0 0 var(--sp-2); }
 p { margin: var(--sp-1) 0; }
@@ -95,7 +95,11 @@ a { color: var(--text-2); text-underline-offset: 3px; }
 
 /* 金額：小數點後縮小（只有真的有小數時才顯示） */
 .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.amount-dec { font-size: calc(1em * var(--decimal-scale)); color: var(--text-2); vertical-align: 0.6em; margin-left: 1px; font-weight: 600; }
+.amount-dec { color: inherit; }
+/* 只在大字金額（總額、清單金額）把小數縮小；小字裡維持原大小，避免小到看不清 */
+.total .amount-dec, .tx-amount .amount-dec {
+  font-size: calc(1em * var(--decimal-scale)); color: var(--text-2); vertical-align: 0.6em; margin-left: 1px; font-weight: 600;
+}
 
 /* 表單 */
 .field { display: block; margin: var(--sp-2) 0 14px; }
@@ -225,11 +229,14 @@ button.link.strong { color: var(--accent-text); font-weight: 700; }
 .tabbar button.active::before {
   content: ''; position: absolute; top: 0; width: 24px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent);
 }
-.fab {
-  position: fixed; right: max(20px, calc(50% - 260px)); bottom: calc(env(safe-area-inset-bottom) + 76px);
-  width: 58px; height: 58px; border-radius: 20px; border: 0; background: var(--accent); color: var(--on-accent);
-  font-size: 30px; font-weight: 600; box-shadow: var(--shadow-raised);
+/* 分頁列正中間的「＋」：略為浮起，不蓋住內容 */
+.tabbar button.fab {
+  flex: none; align-self: center; width: 54px; height: 54px; margin: -18px 6px 0; padding: 0;
+  border-radius: 18px; border: 0; background: var(--accent); color: var(--on-accent);
+  box-shadow: var(--shadow-raised), 0 0 0 4px var(--bg);
+  display: grid; place-items: center;
 }
+.tabbar button.fab span { font-size: 30px; font-weight: 600; filter: none; opacity: 1; line-height: 1; }
 
 /* 底部彈出表單 */
 .sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.6); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
@@ -291,3 +298,15 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
 .paste-box button.secondary { width: auto; flex: 1; background: var(--surface-1); }
 .paste-box .link { white-space: nowrap; flex: none; }
 .paste-box .fit { margin-top: 0; min-width: 0; }
+
+/* 首頁 */
+.hero { padding: 22px 22px 18px; }
+.hero .total { font-size: var(--fs-display); margin: 6px 0 var(--sp-3); }
+.hero-budget { display: flex; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.hero-stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3);
+  margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line);
+}
+.hero-stats p { margin: 2px 0; }
+.hero-stats .num { font-size: var(--fs-amount); color: var(--text-1); }
+.day .amount { color: var(--text-2); }

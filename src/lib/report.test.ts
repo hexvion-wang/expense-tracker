@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byCategory, monthlyTotals, total } from './report'
+import { byCategory, foldCategories, monthlyTotals, total } from './report'
 import type { Category, Transaction } from './types'
 
 const cats: Category[] = [
@@ -34,5 +34,18 @@ describe('monthlyTotals', () => {
   it('回傳最近 n 個月，包含沒有支出的月份', () => {
     const r = monthlyTotals([tx(100, 'food', '2026-11-10T04:00:00Z'), tx(40, 'food', '2026-09-10T04:00:00Z')], { year: 2026, month: 11 }, 3)
     expect(r.map((x) => [x.month.month, x.amount])).toEqual([[9, 40], [10, 0], [11, 100]])
+  })
+})
+
+describe('foldCategories', () => {
+  const row = (id: string | null, amount: number) => ({ id, name: id ?? '未分類', icon: 'x', amount, budget: null })
+  it('保留前 3 類，其餘合併並算出占比', () => {
+    const s = foldCategories([row('a', 500), row('b', 300), row(null, 100), row('d', 60), row('e', 40)])
+    expect(s.map((x) => [x.name, x.amount])).toEqual([['a', 500], ['b', 300], ['待分類', 100], ['其餘 2 類', 100]])
+    expect(s.reduce((t, x) => t + x.share, 0)).toBeCloseTo(1)
+  })
+  it('分類不多時不合併；沒有支出時回傳空陣列', () => {
+    expect(foldCategories([row('a', 1), row('b', 1)]).length).toBe(2)
+    expect(foldCategories([])).toEqual([])
   })
 })

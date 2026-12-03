@@ -55,3 +55,23 @@ export function groupByDay(txs: Transaction[]): { day: string; items: Transactio
   }
   return groups
 }
+
+export interface Slice { key: string; name: string; icon: string; amount: number; budget: number | null; share: number }
+
+/**
+ * 環形圖用：保留金額最大的前 n 類，其餘合併成「其餘 N 類」。
+ * 分類太多時灰階會分不出來，所以最多 n＋1 塊；share 是占比（0～1）。
+ */
+export function foldCategories(rows: CategoryTotal[], n = 3): Slice[] {
+  const sum = rows.reduce((s, r) => s + r.amount, 0)
+  if (sum <= 0) return []
+  const top = rows.slice(0, n).map((r) => ({
+    key: r.id ?? 'none', name: r.id ? r.name : '待分類', icon: r.id ? r.icon : '🏷️', amount: r.amount, budget: r.budget, share: r.amount / sum,
+  }))
+  const rest = rows.slice(n)
+  if (rest.length) {
+    const amount = rest.reduce((s, r) => s + r.amount, 0)
+    top.push({ key: 'rest', name: `其餘 ${rest.length} 類`, icon: '⋯', amount, budget: null, share: amount / sum })
+  }
+  return top
+}

@@ -6,21 +6,25 @@ import Amount from './Amount'
 interface Point { month: Month; amount: number }
 
 /**
- * 每月支出折線：單一系列（重點色），預算以灰色虛線標示。
+ * 每月支出折線（重點色），預算以灰色虛線標示。
+ * showIncome 時另畫灰色收入線；否則收入只出現在上方文字，支出線不會被薪水壓平。
  * 點每個月份的範圍（比點本身大）可查看金額；預設顯示最新月份。
  */
-export default function TrendLine({ points, budget, income }: { points: Point[]; budget: number; income?: Point[] }) {
+export default function TrendLine({ points, budget, income, showIncome = false }: {
+  points: Point[]; budget: number; income?: Point[]; showIncome?: boolean
+}) {
   const [picked, setPicked] = useState(points.length - 1)
   const W = 320, H = 150, padX = 16, padTop = 16, padBottom = 26
   const hasIncome = !!income && income.some((p) => p.amount > 0)
-  const max = Math.max(1, budget, ...points.map((p) => p.amount), ...(hasIncome ? income!.map((p) => p.amount) : [])) * 1.12
+  const drawIncome = hasIncome && showIncome
+  const max = Math.max(1, budget, ...points.map((p) => p.amount), ...(drawIncome ? income!.map((p) => p.amount) : [])) * 1.12
   const x = (i: number) => padX + (i * (W - padX * 2)) / Math.max(1, points.length - 1)
   const y = (v: number) => padTop + (1 - v / max) * (H - padTop - padBottom)
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.amount).toFixed(1)}`).join(' ')
   const area = `${line} L${x(points.length - 1).toFixed(1)},${H - padBottom} L${x(0).toFixed(1)},${H - padBottom} Z`
   const cur = points[Math.min(picked, points.length - 1)]
   const curIncome = hasIncome ? income![Math.min(picked, income!.length - 1)].amount : null
-  const incomeLine = hasIncome ? income!.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.amount).toFixed(1)}`).join(' ') : ''
+  const incomeLine = drawIncome ? income!.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.amount).toFixed(1)}`).join(' ') : ''
   const prev = points[picked - 1]
   const delta = prev && prev.amount > 0 ? (cur.amount - prev.amount) / prev.amount : null
   const colW = (W - padX * 2) / Math.max(1, points.length - 1)
@@ -36,13 +40,13 @@ export default function TrendLine({ points, budget, income }: { points: Point[];
       </p>
       {curIncome != null && (
         <p className="trend-income small">
-          <span><span className="key key-spend" aria-hidden />支出</span>
-          <span><span className="key key-income" aria-hidden />收入 <Amount value={curIncome} /></span>
+          {drawIncome && <span><span className="key key-spend" aria-hidden />支出</span>}
+          <span>{drawIncome && <span className="key key-income" aria-hidden />}收入 <Amount value={curIncome} /></span>
           <span className="muted">結餘 <Amount value={curIncome - cur.amount} /></span>
         </p>
       )}
       <svg className="trend" viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={`近 ${points.length} 個月支出：${points.map((p) => `${p.month.month}月 ${formatTWD(p.amount)}`).join('、')}`}>
+        aria-label={`近 ${points.length} 個月支出：${points.map((p) => `${p.month.month}月 ${formatTWD(p.amount)}`).join('、')}${drawIncome ? `；收入：${income!.map((p) => `${p.month.month}月 ${formatTWD(p.amount)}`).join('、')}` : ''}`}>
         <defs>
           <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--accent)" stopOpacity="0.22" />
@@ -56,8 +60,8 @@ export default function TrendLine({ points, budget, income }: { points: Point[];
             <text x={W - padX} y={y(budget) - 6} textAnchor="end" className="trend-label">預算 {formatTWD(budget)}</text>
           </g>
         )}
-        {hasIncome && <path d={incomeLine} fill="none" stroke="var(--chart-2)" strokeWidth="2" strokeDasharray="1 0" strokeLinejoin="round" />}
-        {hasIncome && income!.map((p, i) => <circle key={`i${i}`} cx={x(i)} cy={y(p.amount)} r="3" fill="var(--chart-2)" />)}
+        {drawIncome && <path d={incomeLine} fill="none" stroke="var(--chart-2)" strokeWidth="2" strokeLinejoin="round" />}
+        {drawIncome && income!.map((p, i) => <circle key={`i${i}`} cx={x(i)} cy={y(p.amount)} r="3" fill="var(--chart-2)" />)}
         <path d={area} fill="url(#trendFill)" />
         <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {x(picked) != null && (

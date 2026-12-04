@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bankOf, classifyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
+import { bankOf, classifyNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
 import { parseText } from './parser'
 import type { Account } from './types'
 
@@ -77,5 +77,16 @@ describe('bankOf / matchNoticeAccount', () => {
   })
   it('同類型有兩個以上帳戶時不亂猜', () => {
     expect(matchNoticeAccount(N.richartOut, 'transfer_out', [...accounts, acc('ts-2', '台新另一戶', 'bank', '台新')])).toBeNull()
+  })
+})
+
+describe('isEmptyNotice', () => {
+  it('只有來源、只有標題或空白 → 沒有內容（不能當廣告刪掉）', () => {
+    expect(isEmptyNotice('來源：LINE\n')).toBe(true)
+    expect(isEmptyNotice('來源：LINE\nLINE錢包')).toBe(true)
+  })
+  it('有內文的通知、廣告都算有內容', () => {
+    expect(isEmptyNotice(N.linePayMoney)).toBe(false)
+    expect(isEmptyNotice(N.promo)).toBe(false)
   })
 })

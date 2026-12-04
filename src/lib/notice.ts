@@ -70,3 +70,12 @@ export function matchNoticeAccount(text: string, kind: Kind, accounts: Acc[]): s
   const isCard = kind === 'expense' && /刷卡|信用卡|卡\s*[(（]|Richart卡/.test(text)
   return pick(isCard ? 'credit_card' : 'bank', BANKS[bank])
 }
+
+/**
+ * 捷徑有沒有帶到通知內容：拿掉「來源：」那一行後，內容太短或完全沒有數字
+ * → 多半是捷徑輸入沒帶到內文（只有標題或空白），不能當廣告刪掉，要留下來讓你看到
+ */
+export function isEmptyNotice(text: string): boolean {
+  const body = text.replace(/^來源[:：].*$/m, '').replace(/\s+/g, '')
+  return body.length < 12 || !/\d/.test(body)
+}

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { ensureDefaultCategories } from './lib/seed'
-import { isUncategorized, listAccounts, listCategories, listNeedsAttention, listRules, listTransactions, needsReview, processPending } from './lib/api'
+import { isUncategorized, listAccounts, listCategories, listIncomeRules, listNeedsAttention, listRules, listTransactions, needsReview, processPending } from './lib/api'
 import { currentMonth, monthRange, type Month } from './lib/money'
-import type { Account, Category, Rule, Transaction } from './lib/types'
+import type { Account, Category, IncomeRule, Rule, Transaction } from './lib/types'
 import { getLockSettings, setLockSettings } from './lib/lock'
 import { lastBackupAt } from './lib/backupReminder'
 import { addRecent, attentionCount, backupDue, backupSnoozeUntil, hasUnseen, lastSeenAt, markRecentSeen, overBudget, recentEntries, snoozeBackup } from './lib/notifications'
@@ -18,6 +18,7 @@ import RulesSection from './components/RulesSection'
 import ExportSection from './components/ExportSection'
 import LockSection from './components/LockSection'
 import ShortcutSection from './components/ShortcutSection'
+import IncomeRulesSection from './components/IncomeRulesSection'
 import HomePage from './pages/HomePage'
 import ReportsPage from './pages/ReportsPage'
 import AssetsPage from './pages/AssetsPage'
@@ -99,6 +100,7 @@ function Shell({ email }: { email: string }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [rules, setRules] = useState<Rule[]>([])
+  const [incomeRules, setIncomeRules] = useState<IncomeRule[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<Transaction | 'new' | null>(null)
@@ -115,6 +117,8 @@ function Shell({ email }: { email: string }) {
   }, [])
   const loadAccounts = useCallback(async () => setAccounts(await listAccounts()), [])
   const loadRules = useCallback(async () => setRules(await listRules()), [])
+  // 還沒執行 008 的話讀不到收入規則：當作沒有規則，不影響其他功能
+  const loadIncomeRules = useCallback(async () => setIncomeRules(await listIncomeRules().catch(() => [])), [])
   const loadTransactions = useCallback(async () => {
     const { start, end } = monthRange(month)
     // 同時更新「所有月份裡需要處理的紀錄」，給鈴鐺與篩選用
@@ -123,7 +127,7 @@ function Shell({ email }: { email: string }) {
     setAttention(att)
   }, [month])
 
-  useEffect(() => { loadAccounts().catch(fail); loadRules().catch(fail) }, [loadAccounts, loadRules])
+  useEffect(() => { loadAccounts().catch(fail); loadRules().catch(fail); loadIncomeRules() }, [loadAccounts, loadRules, loadIncomeRules])
   useEffect(() => { loadTransactions().catch(fail) }, [loadTransactions])
 
   // 處理捷徑送進來的紀錄（用最新的規則、帳戶、分類），有變動就重新整理畫面
@@ -132,14 +136,15 @@ function Shell({ email }: { email: string }) {
     if (busyAuto.current) return
     busyAuto.current = true
     try {
-      const [r, a, c] = await Promise.all([listRules(), listAccounts(), listCategories()])
-      const res = await processPending(r, a, c)
-      if (res.confirmed + res.merged + res.transfers + res.ignored > 0 || res.needsReview > 0) {
+      const [r, a, c, ir] = await Promise.all([listRules(), listAccounts(), listCategories(), listIncomeRules().catch(() => [])])
+      const res = await processPending(r, a, c, ir)
+      if (res.confirmed + res.merged + res.transfers + res.income + res.ignored > 0 || res.needsReview > 0) {
         await Promise.all([loadTransactions(), loadAccounts()])
       }
       const parts = [
         res.confirmed && `已自動記帳 ${res.confirmed} 筆`,
         res.merged && `合併重複 ${res.merged} 筆`,
+        res.income && `💰 收入 ${res.income} 筆`,
         res.transfers && `轉帳 ${res.transfers} 筆`,
         res.uncategorized && `🏷️ ${res.uncategorized} 筆待分類`,
         res.needsReview && `⚠️ ${res.needsReview} 筆轉出待確認`,
@@ -211,6 +216,8 @@ function Shell({ email }: { email: string }) {
             <CategoriesPage categories={categories} onChanged={() => { loadCategories().catch(fail); loadTransactions().catch(() => {}) }} />
             <RulesSection rules={rules} categories={categories} accounts={accounts}
               onChanged={() => { loadRules().catch(fail); refreshTxAndAccounts() }} />
+            <IncomeRulesSection rules={incomeRules} accounts={accounts}
+              onChanged={() => { loadIncomeRules(); refreshTxAndAccounts() }} />
             <ShortcutSection />
             <ExportSection month={month} monthTransactions={transactions} categories={categories} accounts={accounts} />
             <LockSection email={email} />

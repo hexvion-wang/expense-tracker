@@ -130,7 +130,7 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
       <form className="sheet" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <button type="button" className="link" onClick={onCancel}>取消</button>
-          <h2>{editing ? '編輯紀錄' : '新增支出'}</h2>
+          <h2>{editing ? '編輯紀錄' : kind === 'income' ? '新增收入' : kind === 'expense' ? '新增支出' : '新增轉帳'}</h2>
           <button className="link strong" disabled={busy}>儲存</button>
         </div>
 
@@ -159,13 +159,14 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
         <div className="field">
           <span className="label">種類</span>
           <div className="segmented" role="group" aria-label="種類">
-            {([['expense', '💸 支出', ''], ['transfer_out', '↗️ 轉出', '（不算支出）'], ['transfer_in', '↙️ 轉入', '']] as const).map(([k, label, sub]) => (
+            {([['expense', '💸 支出', ''], ['transfer_out', '↗️ 轉出', '（不算支出）'], ['transfer_in', '↙️ 轉入', ''], ['income', '💰 收入', '']] as const).map(([k, label, sub]) => (
               <button type="button" key={k} aria-pressed={kind === k} className={`chip${kind === k ? ' selected' : ''}`} onClick={() => setKind(k)}>
                 {label}{sub && <small>{sub}</small>}
               </button>
             ))}
           </div>
-          {!isExpense && <span className="hint">轉出、轉入只會調整帳戶餘額，不算進支出和報表</span>}
+          {(kind === 'transfer_in' || kind === 'transfer_out') && <span className="hint">轉出、轉入只會調整帳戶餘額，不算進支出和報表</span>}
+          {kind === 'income' && <span className="hint">收入會加到帳戶餘額，並算進首頁的「本月收入」與「結餘」；備註可填名稱，例如薪水、獎金</span>}
         </div>
         {editing?.raw_text && <p className="raw">原始內容：{editing.raw_text}</p>}
 
@@ -199,7 +200,7 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
 
         {activeAccounts.length > 0 && (
           <div className="field">
-            <span className="label">{isExpense ? '付款帳戶（選填，會自動扣餘額）' : kind === 'transfer_out' ? '從哪個帳戶轉出' : '轉入哪個帳戶'}</span>
+            <span className="label">{isExpense ? '付款帳戶（選填，會自動扣餘額）' : kind === 'transfer_out' ? '從哪個帳戶轉出' : kind === 'income' ? '收入存到哪個帳戶' : '轉入哪個帳戶'}</span>
             <div className="chips scroll-row" ref={accountRow}>
               <button type="button" aria-pressed={accountId == null} className={`chip${accountId == null ? ' selected' : ''}`}
                 onClick={() => { setAccountId(null); setTouched((t) => ({ ...t, account: true })) }}>不指定</button>

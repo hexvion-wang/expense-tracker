@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Category, Transaction } from '../lib/types'
 import { addMonths, monthRange, type Month } from '../lib/money'
-import { byCategory, foldCategories, monthlyTotals, total } from '../lib/report'
+import { byCategory, foldCategories, monthlyIncome, monthlyTotals, total } from '../lib/report'
 import { listTransactions } from '../lib/api'
 import MonthSwitcher from '../components/MonthSwitcher'
 import Amount from '../components/Amount'
@@ -65,8 +65,8 @@ export default function ReportsPage({ month, onMonthChange, transactions, catego
       </section>
 
       <section className="card">
-        <h2>近 6 個月支出</h2>
-        {error ? <p className="error">讀取失敗：{error}</p> : <TrendLine key={`${month.year}-${month.month}`} points={trend} budget={budget} />}
+        <h2>近 6 個月收支</h2>
+        {error ? <p className="error">讀取失敗：{error}</p> : <TrendLine key={`${month.year}-${month.month}`} points={trend} budget={budget} income={monthlyIncome(history, month, 6)} />}
       </section>
     </>
   )

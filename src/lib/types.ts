@@ -9,7 +9,7 @@ export interface Category {
 export type Source = 'manual' | 'applepay' | 'sms' | 'ocr' | 'email' | 'quick' | 'push'
 
 /** 支出／轉入／轉出（轉入轉出不算支出，只影響帳戶餘額） */
-export type Kind = 'expense' | 'transfer_in' | 'transfer_out'
+export type Kind = 'expense' | 'transfer_in' | 'transfer_out' | 'income'
 
 export interface Transaction {
   id: string
@@ -59,6 +59,16 @@ export interface Rule {
   account_id: string | null
   note_template: string | null
   priority: number
+  enabled: boolean
+  created_at: string
+}
+
+/** 收入規則：指定帳戶的入帳達到門檻 → 記成收入（例如薪水） */
+export interface IncomeRule {
+  id: string
+  account_id: string
+  min_amount: number
+  label: string
   enabled: boolean
   created_at: string
 }

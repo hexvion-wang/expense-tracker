@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
-import type { Account, Category, Rule, Transaction, TransactionInput } from './types'
+import type { Account, Category, IncomeRule, Rule, Transaction, TransactionInput } from './types'
+import { findIncomeRule } from './incomeRules'
 import { findRule } from './rules'
 import { matchAccount, parseBankCategory, parseText } from './parser'
 import { classifyNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
@@ -159,6 +160,7 @@ export interface ProcessResult {
   needsReview: number // 轉出找不到對應入帳，等你確認
   ignored: number // 廣告、外幣等，已刪除
   emptyNotices: number // 捷徑沒有帶到通知內容，留在待確認
+  income: number // 符合收入規則的入帳
   failed: number // 讀不到金額，留在待確認
 }
 
@@ -175,12 +177,12 @@ const near = (iso: string, ms: number) => {
 }
 
 /** 解讀「還沒有金額」的自動紀錄，並處理轉帳配對 */
-export async function processPending(rules: Rule[], accounts: Account[], categories: Category[]): Promise<ProcessResult> {
+export async function processPending(rules: Rule[], accounts: Account[], categories: Category[], incomeRules: IncomeRule[] = []): Promise<ProcessResult> {
   const { data, error } = await db().from('transactions').select(TX_COLUMNS)
     .eq('status', 'pending').is('amount', null).neq('source', 'manual')
     .order('occurred_at', { ascending: true }).limit(200)
   if (error) throw error
-  const r: ProcessResult = { confirmed: 0, merged: 0, transfers: 0, uncategorized: 0, needsReview: 0, ignored: 0, emptyNotices: 0, failed: 0 }
+  const r: ProcessResult = { confirmed: 0, merged: 0, transfers: 0, uncategorized: 0, needsReview: 0, ignored: 0, emptyNotices: 0, income: 0, failed: 0 }
 
   for (const t of (data ?? []) as Transaction[]) {
     const text = t.raw_text ?? ''
@@ -222,12 +224,15 @@ export async function processPending(rules: Rule[], accounts: Account[], categor
         r.merged++
         continue
       }
+      // 入帳符合收入規則（例如富邦活存 ≥ 門檻）→ 記成收入
+      const income = kind === 'transfer_in' ? findIncomeRule(incomeRules, accountId, p.amount) : null
       await mustOk(db().from('transactions').update({
-        amount: p.amount, kind, account_id: accountId, merchant: null, category_id: null, raw_text: null, occurred_at: occurredAt,
-        status: kind === 'transfer_in' ? 'confirmed' : 'pending',
-        note: kind === 'transfer_out' ? PAIRING_NOTE : null,
+        amount: p.amount, kind: income ? 'income' : kind, account_id: accountId, merchant: null, category_id: null, raw_text: null, occurred_at: occurredAt,
+        status: kind === 'transfer_out' ? 'pending' : 'confirmed',
+        note: income ? income.label : kind === 'transfer_out' ? PAIRING_NOTE : null,
       }).eq('id', t.id))
-      r.transfers++
+      if (income) r.income++
+      else r.transfers++
       continue
     }
 
@@ -347,3 +352,37 @@ export async function listNeedsAttention(): Promise<Transaction[]> {
 export const isUncategorized = (t: Transaction) => t.status === 'confirmed' && (t.kind ?? 'expense') === 'expense' && !t.category_id
 /** 待確認：讀不到金額、外幣、可能重複的支出，以及找不到對應入帳的轉出（等待配對中的不算） */
 export const needsReview = (t: Transaction) => t.status === 'pending' && ((t.kind ?? 'expense') === 'expense' || t.note === UNPAIRED_NOTE)
+
+// ---------- 收入規則 ----------
+export async function listIncomeRules(): Promise<IncomeRule[]> {
+  const { data, error } = await db().from('income_rules').select('id, account_id, min_amount, label, enabled, created_at').order('created_at')
+  if (error) throw error
+  return (data ?? []).map((r) => ({ ...r, min_amount: Number(r.min_amount) }))
+}
+
+export type IncomeRuleInput = Pick<IncomeRule, 'account_id' | 'min_amount' | 'label' | 'enabled'>
+
+export async function saveIncomeRule(r: IncomeRuleInput, id?: string): Promise<void> {
+  const { error } = id ? await db().from('income_rules').update(r).eq('id', id) : await db().from('income_rules').insert(r)
+  if (error) throw error
+}
+
+export async function deleteIncomeRule(id: string): Promise<void> {
+  const { error } = await db().from('income_rules').delete().eq('id', id)
+  if (error) throw error
+}
+
+/** 把過去符合收入規則的「轉入」改成收入；已配對成自己互轉的不動。回傳更新筆數 */
+export async function applyIncomeRulesToPast(rules: IncomeRule[]): Promise<number> {
+  const { data, error } = await db().from('transactions').select(TX_COLUMNS).eq('kind', 'transfer_in').limit(1000)
+  if (error) throw error
+  let n = 0
+  for (const t of (data ?? []) as Transaction[]) {
+    if (t.note === PAIRED_NOTE || t.amount == null) continue
+    const rule = findIncomeRule(rules, t.account_id, Number(t.amount))
+    if (!rule) continue
+    await mustOk(db().from('transactions').update({ kind: 'income', note: rule.label }).eq('id', t.id))
+    n++
+  }
+  return n
+}

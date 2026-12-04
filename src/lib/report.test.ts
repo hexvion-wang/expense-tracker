@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byCategory, foldCategories, monthlyTotals, total } from './report'
+import { byCategory, foldCategories, incomeTotal, monthlyTotals, total } from './report'
 import type { Category, Transaction } from './types'
 
 const cats: Category[] = [
@@ -47,5 +47,13 @@ describe('foldCategories', () => {
   it('分類不多時不合併；沒有支出時回傳空陣列', () => {
     expect(foldCategories([row('a', 1), row('b', 1)]).length).toBe(2)
     expect(foldCategories([])).toEqual([])
+  })
+})
+
+describe('incomeTotal', () => {
+  it('只算已確認的收入；收入不算進支出', () => {
+    const txs = [tx(100, 'food'), { ...tx(40000, null), kind: 'income' as const }, { ...tx(500, null), kind: 'transfer_in' as const }]
+    expect(incomeTotal(txs)).toBe(40000)
+    expect(total(txs)).toBe(100)
   })
 })

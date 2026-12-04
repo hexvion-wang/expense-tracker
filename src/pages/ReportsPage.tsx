@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { Category, Transaction } from '../lib/types'
 import { addMonths, monthRange, type Month } from '../lib/money'
-import { byCategory, foldCategories, monthlyTotals, total } from '../lib/report'
+import { byCategory, foldCategories, monthlyIncome, monthlyTotals, total } from '../lib/report'
 import { listTransactions } from '../lib/api'
 import MonthSwitcher from '../components/MonthSwitcher'
 import Amount from '../components/Amount'
 import Donut, { SliceDot } from '../components/Donut'
 import TrendLine from '../components/TrendLine'
+import { getItem, setItem } from '../lib/storage'
+
+// 折線圖要不要畫收入線：只記在這支手機
+const TREND_MODE_KEY = 'trend-mode'
 
 interface Props {
   month: Month
@@ -30,6 +34,9 @@ export default function ReportsPage({ month, onMonthChange, transactions, catego
     listTransactions(start, end).then(setHistory).catch((e: Error) => setError(e.message))
   }, [month, transactions])
   const trend = monthlyTotals(history, month, 6)
+  const income = monthlyIncome(history, month, 6)
+  const hasIncome = income.some((p) => p.amount > 0)
+  const [trendMode, setTrendMode] = useState<'spend' | 'both'>(() => (getItem(TREND_MODE_KEY) === 'both' ? 'both' : 'spend'))
 
   return (
     <>
@@ -65,8 +72,18 @@ export default function ReportsPage({ month, onMonthChange, transactions, catego
       </section>
 
       <section className="card">
-        <h2>近 6 個月支出</h2>
-        {error ? <p className="error">讀取失敗：{error}</p> : <TrendLine key={`${month.year}-${month.month}`} points={trend} budget={budget} />}
+        <div className="row-between">
+          <h2>近 6 個月{hasIncome && trendMode === 'both' ? '收支' : '支出'}</h2>
+          {hasIncome && (
+            <div className="mini-seg" role="group" aria-label="折線圖顯示">
+              {([['spend', '支出'], ['both', '收支']] as const).map(([m, label]) => (
+                <button key={m} type="button" className={trendMode === m ? 'selected' : ''} aria-pressed={trendMode === m}
+                  onClick={() => { setTrendMode(m); setItem(TREND_MODE_KEY, m) }}>{label}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        {error ? <p className="error">讀取失敗：{error}</p> : <TrendLine key={`${month.year}-${month.month}`} points={trend} budget={budget} income={income} showIncome={trendMode === 'both'} />}
       </section>
     </>
   )

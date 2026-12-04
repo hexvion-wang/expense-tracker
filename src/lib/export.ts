@@ -3,7 +3,7 @@ import { ACCOUNT_TYPES } from './types'
 
 const STATUS = { confirmed: '已確認', pending: '待確認' } as const
 const SOURCE = { manual: '手動', applepay: 'Apple Pay', sms: '簡訊', ocr: '截圖', email: 'Email', quick: '快速記帳', push: '推播' } as const
-const KIND = { expense: '支出', transfer_in: '轉入', transfer_out: '轉出' } as const
+const KIND = { expense: '支出', transfer_in: '轉入', transfer_out: '轉出', income: '收入' } as const
 
 /**
  * 轉成 CSV 儲存格。

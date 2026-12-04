@@ -75,3 +75,20 @@ export function foldCategories(rows: CategoryTotal[], n = 3): Slice[] {
   }
   return top
 }
+
+/** 已確認的收入合計 */
+export function incomeTotal(txs: Transaction[]): number {
+  return txs.filter((t) => t.kind === 'income' && t.status === 'confirmed' && t.amount != null).reduce((s, t) => s + (t.amount ?? 0), 0)
+}
+
+/** 最近 n 個月（含 end 當月）每月收入，舊到新 */
+export function monthlyIncome(txs: Transaction[], end: Month, n: number): { month: Month; amount: number }[] {
+  const months = Array.from({ length: n }, (_, i) => addMonths(end, i - (n - 1)))
+  return months.map((m) => ({
+    month: m,
+    amount: incomeTotal(txs.filter((t) => {
+      const d = new Date(t.occurred_at)
+      return d.getFullYear() === m.year && d.getMonth() + 1 === m.month
+    })),
+  }))
+}

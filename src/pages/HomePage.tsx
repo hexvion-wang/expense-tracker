@@ -2,7 +2,7 @@ import type { Account, Category, Transaction } from '../lib/types'
 import { UNPAIRED_NOTE } from '../lib/api'
 import type { Month } from '../lib/money'
 import Amount from '../components/Amount'
-import { groupByDay, total } from '../lib/report'
+import { groupByDay, incomeTotal, total } from '../lib/report'
 import MonthSwitcher from '../components/MonthSwitcher'
 
 interface Props {
@@ -31,6 +31,7 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
   const isThisMonth = month.year === now.getFullYear() && month.month === now.getMonth() + 1
   const days = isThisMonth ? now.getDate() : new Date(month.year, month.month, 0).getDate()
   const perDay = expenseCount ? sum / days : 0
+  const income = incomeTotal(transactions)
 
   return (
     <>
@@ -52,9 +53,10 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
             </p>
           </>
         )}
-        <div className="hero-stats">
-          <div><p className="muted small">筆數</p><p className="num">{expenseCount}</p></div>
-          <div><p className="muted small">{isThisMonth ? '每日平均（至今）' : '每日平均'}</p><p className="num"><Amount value={Math.round(perDay)} /></p></div>
+        <div className="hero-stats three">
+          <div><p className="muted small">本月收入</p><p className="num"><Amount value={income} /></p></div>
+          <div><p className="muted small">結餘</p><p className="num"><Amount value={income - sum} /></p></div>
+          <div><p className="muted small">{isThisMonth ? '日均（至今）' : '每日平均'}</p><p className="num"><Amount value={Math.round(perDay)} /></p></div>
         </div>
       </section>
       </>}
@@ -78,6 +80,20 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
               {g.items.map((t) => {
                 const c = categories.find((x) => x.id === t.category_id)
                 const systemNote = /^(⚠️|⏳|↔)/.test(t.note ?? '') ? t.note : null
+                if (t.kind === 'income') {
+                  return (
+                    <li key={t.id}>
+                      <button className="tx income" onClick={() => onEdit(t)}>
+                        <span className="tx-icon" aria-hidden>💰</span>
+                        <span className="tx-main">
+                          <span className="tx-title">{t.note || '收入'} · {accountName(t.account_id)}</span>
+                          <span className="tx-sub">{fmtTime(t.occurred_at)}</span>
+                        </span>
+                        <span className="tx-amount"><Amount value={t.amount ?? 0} sign="+" /></span>
+                      </button>
+                    </li>
+                  )
+                }
                 if (!isExpense(t)) {
                   const out = t.kind === 'transfer_out'
                   return (

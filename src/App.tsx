@@ -143,6 +143,8 @@ function Shell({ email }: { email: string }) {
         res.transfers && `轉帳 ${res.transfers} 筆`,
         res.uncategorized && `🏷️ ${res.uncategorized} 筆待分類`,
         res.needsReview && `⚠️ ${res.needsReview} 筆轉出待確認`,
+        res.emptyNotices && `⚠️ ${res.emptyNotices} 則推播沒有內容`,
+        res.ignored && `略過 ${res.ignored} 則無關通知`,
       ].filter(Boolean)
       // 自動記帳結果只記在鈴鐺的「最近」，不跳出提示
       if (parts.length) setRecent(addRecent(`✨ ${parts.join('，')}`))

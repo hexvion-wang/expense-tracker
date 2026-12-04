@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import type { Account, Category, Rule, Transaction, TransactionInput } from './types'
 import { findRule } from './rules'
 import { matchAccount, parseBankCategory, parseText } from './parser'
-import { classifyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
+import { classifyNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
 import { generateToken, sha256Hex } from './tokens'
 
 const db = () => supabase!
@@ -158,6 +158,7 @@ export interface ProcessResult {
   uncategorized: number // 新增但待分類
   needsReview: number // 轉出找不到對應入帳，等你確認
   ignored: number // 廣告、外幣等，已刪除
+  emptyNotices: number // 捷徑沒有帶到通知內容，留在待確認
   failed: number // 讀不到金額，留在待確認
 }
 
@@ -165,6 +166,7 @@ const DUP_WINDOW_MS = 15 * 60_000
 const PAIR_WINDOW_MS = 30 * 60_000
 export const PAIRING_NOTE = '⏳ 等待配對（自己帳戶互轉會自動完成）'
 export const PAIRED_NOTE = '↔ 自己帳戶互轉'
+export const EMPTY_NOTICE_NOTE = '⚠️ 捷徑沒有帶到通知內容（只有標題或空白），請看下方原始內容，並告訴 Claude'
 export const UNPAIRED_NOTE = '⚠️ 這筆轉出沒有對應的入帳：轉給別人（例如還朋友錢）請選「支出」並選分類；不是的話選「轉出（不算支出）」，再按儲存'
 
 const near = (iso: string, ms: number) => {
@@ -178,12 +180,18 @@ export async function processPending(rules: Rule[], accounts: Account[], categor
     .eq('status', 'pending').is('amount', null).neq('source', 'manual')
     .order('occurred_at', { ascending: true }).limit(200)
   if (error) throw error
-  const r: ProcessResult = { confirmed: 0, merged: 0, transfers: 0, uncategorized: 0, needsReview: 0, ignored: 0, failed: 0 }
+  const r: ProcessResult = { confirmed: 0, merged: 0, transfers: 0, uncategorized: 0, needsReview: 0, ignored: 0, emptyNotices: 0, failed: 0 }
 
   for (const t of (data ?? []) as Transaction[]) {
     const text = t.raw_text ?? ''
     const kind: NoticeKind = t.source === 'push' ? classifyNotice(text) : 'expense'
     if (kind === 'ignore') {
+      if (isEmptyNotice(text)) {
+        // 捷徑沒有帶到通知內容：不刪，留在待確認並保留原文，方便看出捷徑實際送了什麼
+        if (t.note !== EMPTY_NOTICE_NOTE) await mustOk(db().from('transactions').update({ note: EMPTY_NOTICE_NOTE }).eq('id', t.id))
+        r.emptyNotices++
+        continue
+      }
       // 廣告、外幣、無關通知：整筆刪除，不保留原文
       await mustOk(db().from('transactions').delete().eq('id', t.id))
       r.ignored++

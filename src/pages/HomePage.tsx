@@ -2,7 +2,8 @@ import type { Account, Category, Transaction } from '../lib/types'
 import { UNPAIRED_NOTE } from '../lib/api'
 import type { Month } from '../lib/money'
 import Amount from '../components/Amount'
-import { groupByDay, incomeTotal, total } from '../lib/report'
+import { groupByDay, incomeTotal, myShare, total } from '../lib/report'
+import { formatTWD } from '../lib/money'
 import MonthSwitcher from '../components/MonthSwitcher'
 
 interface Props {
@@ -16,9 +17,11 @@ interface Props {
   filter: 'all' | 'uncategorized' | 'review'
   filtered: Transaction[]
   onClearFilter: () => void
+  /** 還沒收回的分帳支出 id */
+  unsettled: Set<string>
 }
 
-export default function HomePage({ month, onMonthChange, transactions, categories, accounts, onEdit, filter, filtered, onClearFilter }: Props) {
+export default function HomePage({ month, onMonthChange, transactions, categories, accounts, onEdit, filter, filtered, onClearFilter, unsettled }: Props) {
   const sum = total(transactions)
   const budget = categories.reduce((s, c) => s + (c.monthly_budget ?? 0), 0)
   const isExpense = (t: Transaction) => (t.kind ?? 'expense') === 'expense'
@@ -114,6 +117,8 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
                 const sub = systemNote
                   ? [systemNote]
                   : [t.merchant ? c?.name ?? '🏷️ 待分類' : null, t.account_id ? accountName(t.account_id) : null, fmtTime(t.occurred_at), t.note]
+                const split = t.shared_amount != null && t.status === 'confirmed'
+                const owed = split && unsettled.has(t.id)
                 return (
                   <li key={t.id}>
                     <button className="tx" onClick={() => onEdit(t)}>
@@ -121,9 +126,14 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
                       <span className="tx-main">
                         <span className="tx-title">{t.merchant || c?.name || '待分類'}</span>
                         <span className="tx-sub">{sub.filter(Boolean).join(' · ')}</span>
+                        {split && (
+                          <span className={`tx-sub tx-split${owed ? '' : ' done'}`}>
+                            <span className="nowrap">{owed ? `🤝 待收 ${formatTWD(t.shared_amount ?? 0)}` : '🤝 ✓ 已收回'}</span> · <span className="nowrap">總額 {formatTWD(t.amount ?? 0).replace('NT$ ', '')}</span>
+                          </span>
+                        )}
                       </span>
                       <span className="tx-amount">
-                        {t.status === 'pending' ? <span className="badge">待確認</span> : <Amount value={t.amount ?? 0} />}
+                        {t.status === 'pending' ? <span className="badge">待確認</span> : <Amount value={split ? myShare(t) : t.amount ?? 0} />}
                       </span>
                     </button>
                   </li>

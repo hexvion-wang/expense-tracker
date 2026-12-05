@@ -4,8 +4,19 @@ import { addMonths, type Month } from './money'
 // 只計算已確認的「支出」；轉入、轉出不算
 const counted = (t: Transaction) => t.status === 'confirmed' && t.amount != null && (t.kind ?? 'expense') === 'expense'
 
+/** 我自己負擔的金額：總額減掉分帳時別人要還的部分 */
+export function myShare(t: Pick<Transaction, 'amount' | 'shared_amount'>): number {
+  return Math.max(0, Math.round(((t.amount ?? 0) - (t.shared_amount ?? 0)) * 100) / 100)
+}
+
+/** 平分成 n 份時，別人要還的金額（我的那份四捨五入到分，其餘都算別人的） */
+export function othersShare(amount: number, n: number): number {
+  const mine = Math.round((amount / n) * 100) / 100
+  return Math.round((amount - mine) * 100) / 100
+}
+
 export function total(txs: Transaction[]): number {
-  return txs.filter(counted).reduce((s, t) => s + (t.amount ?? 0), 0)
+  return txs.filter(counted).reduce((s, t) => s + myShare(t), 0)
 }
 
 export interface CategoryTotal {
@@ -21,7 +32,7 @@ export function byCategory(txs: Transaction[], categories: Category[]): Category
   const map = new Map<string | null, number>()
   for (const t of txs.filter(counted)) {
     const key = categories.some((c) => c.id === t.category_id) ? t.category_id : null
-    map.set(key, (map.get(key) ?? 0) + (t.amount ?? 0))
+    map.set(key, (map.get(key) ?? 0) + myShare(t))
   }
   return [...map.entries()]
     .map(([id, amount]) => {

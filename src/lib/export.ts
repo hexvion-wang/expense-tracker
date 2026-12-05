@@ -1,5 +1,6 @@
 import type { Account, Category, Transaction } from './types'
 import { ACCOUNT_TYPES } from './types'
+import { myShare } from './report'
 
 const STATUS = { confirmed: '已確認', pending: '待確認' } as const
 const SOURCE = { manual: '手動', applepay: 'Apple Pay', sms: '簡訊', ocr: '截圖', email: 'Email', quick: '快速記帳', push: '推播' } as const
@@ -17,7 +18,7 @@ export function csvCell(value: string | number | null | undefined): string {
 }
 
 export function transactionsToCsv(txs: Transaction[], categories: Category[], accounts: Pick<Account, 'id' | 'name' | 'type'>[]): string {
-  const header = ['日期', '時間', '種類', '金額', '幣別', '分類', '商家', '備註', '帳戶', '帳戶類型', '來源', '狀態']
+  const header = ['日期', '時間', '種類', '金額', '分帳（別人付）', '我的部分', '幣別', '分類', '商家', '備註', '帳戶', '帳戶類型', '來源', '狀態']
   const rows = [...txs]
     .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
     .map((t) => {
@@ -29,6 +30,8 @@ export function transactionsToCsv(txs: Transaction[], categories: Category[], ac
         `${pad(d.getHours())}:${pad(d.getMinutes())}`,
         KIND[t.kind ?? 'expense'],
         t.amount,
+        t.shared_amount ?? null,
+        t.shared_amount != null ? myShare(t) : null,
         t.currency,
         (t.kind ?? 'expense') === 'expense' ? categories.find((c) => c.id === t.category_id)?.name ?? '未分類' : null,
         t.merchant,

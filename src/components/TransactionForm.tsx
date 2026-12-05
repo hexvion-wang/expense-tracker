@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import type { Account, Category, Kind, Rule, Transaction } from '../lib/types'
 import { ACCOUNT_TYPES } from '../lib/types'
 import { parseAmount, toLocalInput } from '../lib/money'
-import { deleteTransaction, saveTransaction } from '../lib/api'
+import { deleteTransaction, isSplitReady, saveTransaction } from '../lib/api'
+import { othersShare } from '../lib/report'
 import { findRule } from '../lib/rules'
 import { matchAccount, parseText } from '../lib/parser'
 import { formatTWD } from '../lib/money'
@@ -27,6 +28,12 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   const [kind, setKind] = useState<Kind>(editing?.kind ?? 'expense')
   const isExpense = kind === 'expense'
   const [note, setNote] = useState(systemHint ? '' : editing?.note ?? '')
+  // 分帳：別人要還我的金額
+  const [splitOn, setSplitOn] = useState(editing?.shared_amount != null)
+  const [shared, setShared] = useState(editing?.shared_amount != null ? String(editing.shared_amount) : '')
+  const amountValue = parseAmount(amount)
+  const sharedValue = parseAmount(shared)
+  const canSplit = isExpense && isSplitReady()
   const [when, setWhen] = useState(toLocalInput(editing?.occurred_at ?? new Date().toISOString()))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -92,6 +99,9 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
     const value = parseAmount(amount)
     if (value == null) return setError('請輸入大於 0 的金額，最多兩位小數')
     if (!when) return setError('請選擇日期時間')
+    const split = canSplit && splitOn
+    if (split && sharedValue == null) return setError('請輸入別人要還你的金額，或關閉分帳')
+    if (split && sharedValue! > value) return setError('別人要還的金額不能超過總額')
     setBusy(true)
     setError(null)
     try {
@@ -102,6 +112,7 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
         account_id: accountId,
         merchant: isExpense ? merchant.trim() || null : null,
         note: note.trim() || null,
+        ...(isSplitReady() ? { shared_amount: canSplit && splitOn ? sharedValue : null } : {}),
         occurred_at: new Date(when).toISOString(),
         // 原文只用來辨識，不存進資料庫；編輯「讀不到金額」的紀錄時，填好金額就清掉原文
         raw_text: null,
@@ -178,6 +189,38 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
               value={amount} onChange={(e) => setAmount(e.target.value)} />
           </span>
         </label>
+
+        {canSplit && (
+          <div className="field split-box">
+            <label className="split-toggle">
+              <span><span aria-hidden>🤝 </span>分帳（有人要還我錢）</span>
+              <input type="checkbox" role="switch" checked={splitOn} onChange={(e) => setSplitOn(e.target.checked)} />
+            </label>
+            {splitOn && (
+              <>
+                <span className="label">別人要還我</span>
+                <span className="amount-field small-amount">
+                  <span className="amount-prefix" aria-hidden>NT$</span>
+                  <input className="amount-input" inputMode="decimal" placeholder="0" aria-label="別人要還我的金額（NT$）"
+                    value={shared} onChange={(e) => setShared(e.target.value)} />
+                </span>
+                <div className="chips split-quick" role="group" aria-label="平分">
+                  {[2, 3, 4].map((n) => (
+                    <button type="button" key={n} className="chip" disabled={amountValue == null}
+                      onClick={() => amountValue != null && setShared(String(othersShare(amountValue, n)))}>
+                      平分 ÷{n}
+                    </button>
+                  ))}
+                </div>
+                {amountValue != null && sharedValue != null && (
+                  sharedValue > amountValue
+                    ? <span className="hint warn">別人要還的金額超過總額了</span>
+                    : <span className="hint split-mine">我的部分 <strong>{formatTWD(Math.round((amountValue - sharedValue) * 100) / 100)}</strong>，報表只算這部分；帳戶仍扣總額。收到錢後到 🔔 標記「已收到」</span>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {isExpense && <label className="field">
           <span className="label">商家（選填，會自動套用規則）</span>

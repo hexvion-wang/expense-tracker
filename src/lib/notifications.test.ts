@@ -43,5 +43,6 @@ describe('超出預算與件數', () => {
   it('每一類事情算一件', () => {
     expect(attentionCount({ uncategorized: 2, review: 1, overBudget: 3, backup: true })).toBe(4)
     expect(attentionCount({ uncategorized: 0, review: 0, overBudget: 0, backup: false })).toBe(0)
+    expect(attentionCount({ uncategorized: 0, review: 0, overBudget: 0, backup: false, receivables: 3 })).toBe(1)
   })
 })

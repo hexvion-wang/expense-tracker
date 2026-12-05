@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byCategory, foldCategories, incomeTotal, monthlyTotals, total } from './report'
+import { byCategory, foldCategories, incomeTotal, monthlyTotals, myShare, othersShare, total } from './report'
 import type { Category, Transaction } from './types'
 
 const cats: Category[] = [
@@ -55,5 +55,23 @@ describe('incomeTotal', () => {
     const txs = [tx(100, 'food'), { ...tx(40000, null), kind: 'income' as const }, { ...tx(500, null), kind: 'transfer_in' as const }]
     expect(incomeTotal(txs)).toBe(40000)
     expect(total(txs)).toBe(100)
+  })
+})
+
+describe('分帳', () => {
+  const shared = (amount: number, s: number, cat: string | null = 'food') => ({ ...tx(amount, cat), shared_amount: s })
+  it('報表只算我的部分（總額 − 別人要還的）', () => {
+    expect(myShare(shared(3000, 2000))).toBe(1000)
+    expect(total([shared(3000, 2000), tx(100, 'food')])).toBe(1100)
+    expect(byCategory([shared(3000, 2000), tx(100, 'food')], cats)[0].amount).toBe(1100)
+    expect(monthlyTotals([shared(3000, 2000)], { year: 2026, month: 11 }, 1)[0].amount).toBe(1000)
+  })
+  it('全部由別人付時我的部分是 0', () => {
+    expect(myShare(shared(500, 500))).toBe(0)
+  })
+  it('平分：我的那份四捨五入，其餘算別人的', () => {
+    expect(othersShare(3000, 2)).toBe(1500)
+    expect(othersShare(1000, 3)).toBe(666.67)
+    expect(othersShare(100, 4)).toBe(75)
   })
 })

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { ensureDefaultCategories } from './lib/seed'
-import { isUncategorized, listAccounts, listCategories, listIncomeRules, listNeedsAttention, listRules, listTransactions, needsReview, processPending } from './lib/api'
+import { isUncategorized, listAccounts, listCategories, listIncomeRules, listNeedsAttention, listReceivables, listRules, listTransactions, needsReview, processPending } from './lib/api'
 import { currentMonth, monthRange, type Month } from './lib/money'
 import type { Account, Category, IncomeRule, Rule, Transaction } from './lib/types'
 import { getLockSettings, setLockSettings } from './lib/lock'
@@ -14,6 +14,7 @@ import Bell from './components/Bell'
 import Login from './components/Login'
 import LockScreen from './components/LockScreen'
 import TransactionForm from './components/TransactionForm'
+import ReceivablesSheet from './components/ReceivablesSheet'
 import RulesSection from './components/RulesSection'
 import ExportSection from './components/ExportSection'
 import LockSection from './components/LockSection'
@@ -105,6 +106,8 @@ function Shell({ email }: { email: string }) {
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<Transaction | 'new' | null>(null)
   const [attention, setAttention] = useState<Transaction[]>([])
+  const [receivables, setReceivables] = useState<Transaction[]>([])
+  const [receivablesOpen, setReceivablesOpen] = useState(false)
   const [filter, setFilter] = useState<'all' | 'uncategorized' | 'review'>('all')
   const [recent, setRecent] = useState(recentEntries())
   const [seenAt, setSeenAt] = useState(lastSeenAt())
@@ -125,6 +128,8 @@ function Shell({ email }: { email: string }) {
     const [txs, att] = await Promise.all([listTransactions(start, end), listNeedsAttention()])
     setTransactions(txs)
     setAttention(att)
+    // 讀過紀錄後才知道資料庫有沒有分帳欄位（009），所以待收款放在後面讀
+    setReceivables(await listReceivables())
   }, [month])
 
   useEffect(() => { loadAccounts().catch(fail); loadRules().catch(fail); loadIncomeRules() }, [loadAccounts, loadRules, loadIncomeRules])
@@ -185,7 +190,9 @@ function Shell({ email }: { email: string }) {
     daysSinceBackup: last ? Math.floor((Date.now() - last.getTime()) / 86_400_000) : null,
     recent,
     unseen: hasUnseen(recent, seenAt),
-    count: attentionCount({ uncategorized: uncategorizedList.length, review: reviewList.length, overBudget: over.length, backup: due }),
+    receivables: receivables.length,
+    receivableSum: receivables.reduce((s, t) => s + (t.shared_amount ?? 0), 0),
+    count: attentionCount({ uncategorized: uncategorizedList.length, review: reviewList.length, overBudget: over.length, backup: due, receivables: receivables.length }),
   }
 
   return (
@@ -197,6 +204,7 @@ function Shell({ email }: { email: string }) {
             onOpen={() => { markRecentSeen(); setSeenAt(lastSeenAt()) }}
             onFilter={(f) => { setFilter(f); setTab('home') }}
             onBudget={() => setTab('reports')}
+            onReceivables={() => setReceivablesOpen(true)}
             onBackup={async () => { const r = await runFullBackup(); setTick((n) => n + 1); return r === 'cancelled' ? '已取消' : '✅ 完整備份已產生' }}
             onSnooze={() => { snoozeBackup(); setTick((n) => n + 1) }} />
         </header>
@@ -205,7 +213,8 @@ function Shell({ email }: { email: string }) {
         {tab === 'home' && (
           <HomePage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} accounts={accounts} onEdit={setForm}
             filter={filter} onClearFilter={() => setFilter('all')}
-            filtered={filter === 'uncategorized' ? uncategorizedList : filter === 'review' ? reviewList : []} />
+            filtered={filter === 'uncategorized' ? uncategorizedList : filter === 'review' ? reviewList : []}
+            unsettled={new Set(receivables.map((t) => t.id))} />
         )}
         {tab === 'reports' && (
           <ReportsPage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} />
@@ -246,6 +255,10 @@ function Shell({ email }: { email: string }) {
         <TransactionForm categories={categories} accounts={accounts} rules={rules} editing={form === 'new' ? null : form}
           onCancel={() => setForm(null)}
           onDone={() => { setForm(null); refreshTxAndAccounts() }} />
+      )}
+      {receivablesOpen && (
+        <ReceivablesSheet receivables={receivables} accounts={accounts}
+          onClose={() => setReceivablesOpen(false)} onChanged={refreshTxAndAccounts} />
       )}
     </>
   )

@@ -10,6 +10,8 @@ export interface BellData {
   backupDue: boolean
   daysSinceBackup: number | null
   recent: RecentEntry[]
+  receivables: number
+  receivableSum: number
   unseen: boolean
   count: number
 }
@@ -19,12 +21,13 @@ interface Props {
   onOpen: () => void
   onFilter: (f: 'uncategorized' | 'review') => void
   onBudget: () => void
+  onReceivables: () => void
   onBackup: () => Promise<string>
   onSnooze: () => void
 }
 
 /** 標題列右側的鈴鐺；點開是底部面板 */
-export default function Bell({ data, onOpen, onFilter, onBudget, onBackup, onSnooze }: Props) {
+export default function Bell({ data, onOpen, onFilter, onBudget, onReceivables, onBackup, onSnooze }: Props) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
@@ -64,6 +67,13 @@ export default function Bell({ data, onOpen, onFilter, onBudget, onBackup, onSno
                 <li><button className="notice" onClick={() => go(() => onFilter('review'))}>
                   <span className="notice-icon" aria-hidden>⚠️</span>
                   <span className="notice-main"><span>{data.review} 筆待確認</span><span className="muted small">讀不到金額、外幣，或沒配對到的轉出</span></span>
+                  <span className="chev" aria-hidden>›</span>
+                </button></li>
+              )}
+              {data.receivables > 0 && (
+                <li><button className="notice" onClick={() => go(onReceivables)}>
+                  <span className="notice-icon" aria-hidden>🤝</span>
+                  <span className="notice-main"><span>{data.receivables} 筆分帳待收款</span><span className="muted small">共 <Amount value={data.receivableSum} />，收到錢時點進去標記</span></span>
                   <span className="chev" aria-hidden>›</span>
                 </button></li>
               )}

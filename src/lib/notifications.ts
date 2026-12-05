@@ -51,6 +51,6 @@ export function overBudget(rows: CategoryTotal[]): (CategoryTotal & { over: numb
 }
 
 /** 鈴鐺上的數字：待辦「件數」（每一類事情算一件；「最近」不算） */
-export function attentionCount(x: { uncategorized: number; review: number; overBudget: number; backup: boolean }): number {
-  return [x.uncategorized > 0, x.review > 0, x.overBudget > 0, x.backup].filter(Boolean).length
+export function attentionCount(x: { uncategorized: number; review: number; overBudget: number; backup: boolean; receivables?: number }): number {
+  return [x.uncategorized > 0, x.review > 0, x.overBudget > 0, x.backup, (x.receivables ?? 0) > 0].filter(Boolean).length
 }

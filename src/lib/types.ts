@@ -24,9 +24,13 @@ export interface Transaction {
   occurred_at: string
   account_id: string | null
   kind: Kind
+  /** 分帳：別人要還我的金額（報表只算總額減掉這部分）；009 之前沒有這個欄位 */
+  shared_amount?: number | null
+  /** 這筆轉入是哪一筆分帳支出的還款 */
+  settles_id?: string | null
 }
 
-export type TransactionInput = Pick<Transaction, 'amount' | 'merchant' | 'note' | 'category_id' | 'occurred_at' | 'account_id'> & { raw_text?: string | null; kind?: Kind }
+export type TransactionInput = Pick<Transaction, 'amount' | 'merchant' | 'note' | 'category_id' | 'occurred_at' | 'account_id'> & { raw_text?: string | null; kind?: Kind; shared_amount?: number | null }
 
 export type AccountType = 'bank' | 'credit_card' | 'e_wallet' | 'cash' | 'other'
 

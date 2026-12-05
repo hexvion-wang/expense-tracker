@@ -422,3 +422,29 @@ h3.sub { font-size: 15px; margin: var(--sp-4) 0 6px; color: var(--text-1); }
   background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500;
 }
 .mini-seg button.selected { background: var(--surface-3); color: var(--text-1); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+/* 分帳 */
+.field.split-box { display: flex; flex-direction: column; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); gap: var(--sp-2); }
+.split-toggle { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-weight: 600; color: var(--text-1); }
+/* iOS 風格開關（不用白色：關閉是灰、開啟是重點色，圓鈕用主要文字色） */
+.split-toggle input {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 0; padding: 0;
+  width: 51px; height: 31px; min-height: 0; border-radius: var(--r-pill); border: 0;
+  background: var(--surface-3); box-shadow: var(--shadow-inset); cursor: pointer; transition: background .2s;
+}
+.split-toggle input::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 25px; height: 25px; border-radius: 50%;
+  background: var(--text-1); box-shadow: 0 2px 4px rgb(0 0 0 / .4); transition: transform .2s;
+}
+.split-toggle input:checked { background: var(--accent); }
+.split-toggle input:checked::after { transform: translateX(20px); background: var(--on-accent, #08090B); }
+.split-toggle input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.small-amount .amount-input { font-size: 24px; padding-top: 10px; padding-bottom: 10px; }
+.split-quick { flex-wrap: wrap; }
+.split-quick .chip { width: auto; }
+.split-mine strong { color: var(--text-1); }
+.tx-split { color: var(--text-2); white-space: normal; }
+.tx-split.done { color: var(--text-3); }
+.receivable-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-weight: 600; flex: none; }
+.accent-text { color: var(--accent-text); font-weight: 500; }
+.receive-summary { display: flex; flex-direction: column; gap: 2px; margin: var(--sp-2) 0 var(--sp-3); font-weight: 600; font-size: 17px; }
+.nowrap { white-space: nowrap; }

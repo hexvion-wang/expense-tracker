@@ -9,6 +9,33 @@ import { generateToken, sha256Hex } from './tokens'
 const db = () => supabase!
 
 const TX_COLUMNS = 'id, amount, currency, merchant, note, category_id, source, status, raw_text, occurred_at, account_id, kind'
+// 分帳欄位（009_split.sql）：還沒執行 009 時讀不到，App 改用舊欄位照常運作、隱藏分帳功能
+const SPLIT_COLUMNS = ', shared_amount, settles_id'
+let splitReady: boolean | null = null
+/** 資料庫是否已有分帳欄位（第一次讀取紀錄後才知道） */
+export const isSplitReady = () => splitReady === true
+const isMissingSplitColumn = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === '42703' || e.code === 'PGRST204') && /shared_amount|settles_id/.test(e.message ?? '')
+
+type TxRow = Record<string, unknown>
+const toTx = (t: TxRow) => ({
+  ...t,
+  amount: t.amount == null ? null : Number(t.amount),
+  shared_amount: t.shared_amount == null ? null : Number(t.shared_amount),
+}) as unknown as Transaction
+
+/** 讀取紀錄：先試含分帳欄位，資料庫還沒有這些欄位時改用舊欄位 */
+async function selectTx(run: (cols: string) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>): Promise<Transaction[]> {
+  if (splitReady !== false) {
+    const r = await run(TX_COLUMNS + SPLIT_COLUMNS)
+    if (!r.error) { splitReady = true; return ((r.data ?? []) as TxRow[]).map(toTx) }
+    if (!isMissingSplitColumn(r.error)) throw r.error
+    splitReady = false
+  }
+  const r = await run(TX_COLUMNS)
+  if (r.error) throw r.error
+  return ((r.data ?? []) as TxRow[]).map(toTx)
+}
 
 export async function listCategories(): Promise<Category[]> {
   const { data, error } = await db().from('categories').select('id, name, icon, monthly_budget, sort_order').order('sort_order')
@@ -17,18 +44,18 @@ export async function listCategories(): Promise<Category[]> {
 }
 
 export async function listTransactions(start: string, end: string): Promise<Transaction[]> {
-  const { data, error } = await db().from('transactions').select(TX_COLUMNS)
-    .gte('occurred_at', start).lt('occurred_at', end).order('occurred_at', { ascending: false })
-  if (error) throw error
-  // Postgres 的 numeric 會以字串傳回，轉成數字
-  return (data ?? []).map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) }))
+  // Postgres 的 numeric 會以字串傳回，toTx 會轉成數字
+  return selectTx((cols) => db().from('transactions').select(cols)
+    .gte('occurred_at', start).lt('occurred_at', end).order('occurred_at', { ascending: false }))
 }
 
 export async function saveTransaction(input: TransactionInput, id?: string): Promise<void> {
   // 手動填好金額的交易，一律視為已確認
   const kind = input.kind ?? 'expense'
   // 轉入／轉出不記分類與商家
-  const row = { ...input, kind, ...(kind !== 'expense' ? { category_id: null, merchant: null } : {}), status: input.amount != null ? 'confirmed' : 'pending' }
+  const row: Record<string, unknown> = { ...input, kind, ...(kind !== 'expense' ? { category_id: null, merchant: null, shared_amount: null } : {}), status: input.amount != null ? 'confirmed' : 'pending' }
+  // 還沒執行 009 時不送分帳欄位，避免整筆存不進去
+  if (!isSplitReady()) delete row.shared_amount
   const { error } = id
     ? await db().from('transactions').update(row).eq('id', id)
     : await db().from('transactions').insert({ ...row, source: 'manual' })
@@ -147,8 +174,13 @@ export async function fetchBackupData(): Promise<Record<string, unknown[]>> {
 }
 
 export async function listAllTransactions(): Promise<Transaction[]> {
-  return ((await fetchAll('transactions', TX_COLUMNS)) as unknown as Transaction[])
-    .map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) }))
+  try {
+    if (splitReady !== false) return (await fetchAll('transactions', TX_COLUMNS + SPLIT_COLUMNS)).map(toTx)
+  } catch (e) {
+    if (!isMissingSplitColumn(e as { code?: string; message?: string })) throw e
+    splitReady = false
+  }
+  return (await fetchAll('transactions', TX_COLUMNS)).map(toTx)
 }
 
 // ---------- 自動記帳：處理捷徑、Email、推播送進來的紀錄 ----------
@@ -297,7 +329,7 @@ async function pairTransfers(): Promise<number> {
     const { data: ins, error: e1 } = await db().from('transactions').select('id, account_id, note')
       .eq('kind', 'transfer_in').eq('amount', out.amount).gte('occurred_at', from).lt('occurred_at', to).limit(10)
     if (e1) throw e1
-    const match = (ins ?? []).find((i) => i.note !== PAIRED_NOTE && (!out.account_id || i.account_id !== out.account_id))
+    const match = (ins ?? []).find((i) => i.note !== PAIRED_NOTE && !isRepaymentNote(i.note) && (!out.account_id || i.account_id !== out.account_id))
     if (match) {
       await mustOk(db().from('transactions').update({ note: PAIRED_NOTE }).eq('id', match.id))
       await mustOk(db().from('transactions').update({ note: PAIRED_NOTE, status: 'confirmed' }).eq('id', out.id))
@@ -339,14 +371,11 @@ export async function revokeToken(id: string): Promise<void> {
 /** 所有月份裡需要你處理的紀錄：待確認（pending），以及沒有分類的支出 */
 export async function listNeedsAttention(): Promise<Transaction[]> {
   const [pending, uncategorized] = await Promise.all([
-    db().from('transactions').select(TX_COLUMNS).eq('status', 'pending').order('occurred_at', { ascending: false }).limit(200),
-    db().from('transactions').select(TX_COLUMNS).eq('status', 'confirmed').eq('kind', 'expense').is('category_id', null)
-      .order('occurred_at', { ascending: false }).limit(200),
+    selectTx((cols) => db().from('transactions').select(cols).eq('status', 'pending').order('occurred_at', { ascending: false }).limit(200)),
+    selectTx((cols) => db().from('transactions').select(cols).eq('status', 'confirmed').eq('kind', 'expense').is('category_id', null)
+      .order('occurred_at', { ascending: false }).limit(200)),
   ])
-  if (pending.error) throw pending.error
-  if (uncategorized.error) throw uncategorized.error
-  return [...(pending.data ?? []), ...(uncategorized.data ?? [])]
-    .map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) })) as Transaction[]
+  return [...pending, ...uncategorized]
 }
 
 export const isUncategorized = (t: Transaction) => t.status === 'confirmed' && (t.kind ?? 'expense') === 'expense' && !t.category_id
@@ -378,11 +407,68 @@ export async function applyIncomeRulesToPast(rules: IncomeRule[]): Promise<numbe
   if (error) throw error
   let n = 0
   for (const t of (data ?? []) as Transaction[]) {
-    if (t.note === PAIRED_NOTE || t.amount == null) continue
+    if (t.note === PAIRED_NOTE || isRepaymentNote(t.note) || t.amount == null) continue
     const rule = findIncomeRule(rules, t.account_id, Number(t.amount))
     if (!rule) continue
     await mustOk(db().from('transactions').update({ kind: 'income', note: rule.label }).eq('id', t.id))
     n++
   }
   return n
+}
+
+// ---------- 分帳：待收款 ----------
+export const REPAYMENT_PREFIX = '🤝 分帳還款'
+export const isRepaymentNote = (note: string | null | undefined) => !!note?.startsWith(REPAYMENT_PREFIX)
+const repaymentNote = (expense: Transaction) => `${REPAYMENT_PREFIX}：${expense.merchant ?? '分帳'}`
+
+/** 還沒收回的分帳支出（所有月份，新到舊）；還沒執行 009 時回傳空清單 */
+export async function listReceivables(): Promise<Transaction[]> {
+  if (splitReady === false) return []
+  const [shared, links] = await Promise.all([
+    db().from('transactions').select(TX_COLUMNS + SPLIT_COLUMNS).not('shared_amount', 'is', null)
+      .order('occurred_at', { ascending: false }).limit(500),
+    db().from('transactions').select('settles_id').not('settles_id', 'is', null).limit(1000),
+  ])
+  for (const r of [shared, links]) {
+    if (isMissingSplitColumn(r.error)) { splitReady = false; return [] }
+    if (r.error) throw r.error
+  }
+  splitReady = true
+  const settled = new Set((links.data ?? []).map((l) => (l as { settles_id: string }).settles_id))
+  return ((shared.data ?? []) as unknown as TxRow[]).map(toTx).filter((t) => !settled.has(t.id))
+}
+
+/**
+ * 可能是這筆分帳還款的「轉入」：支出前一天之後、還沒連到其他支出、不是自己帳戶互轉。
+ * 金額剛好等於待收金額的排最前面。
+ */
+export async function listRepaymentCandidates(expense: Transaction): Promise<Transaction[]> {
+  const from = new Date(new Date(expense.occurred_at).getTime() - 86_400_000).toISOString()
+  const rows = await selectTx((cols) => db().from('transactions').select(cols)
+    .eq('kind', 'transfer_in').is('settles_id', null).gte('occurred_at', from)
+    .order('occurred_at', { ascending: true }).limit(100))
+  const want = expense.shared_amount ?? 0
+  return rows
+    .filter((t) => t.note !== PAIRED_NOTE && !isRepaymentNote(t.note))
+    .sort((a, b) => Number(b.amount === want) - Number(a.amount === want))
+    .slice(0, 20)
+}
+
+const repaymentError = (e: { code?: string }) =>
+  e.code === '23505' ? new Error('這筆分帳已經記過還款了') : (e as Error)
+
+/** 錢已經自動記成一筆轉入：把它連到這筆分帳支出（不會重複加餘額） */
+export async function linkRepayment(expense: Transaction, transferInId: string): Promise<void> {
+  const { error } = await db().from('transactions')
+    .update({ settles_id: expense.id, note: repaymentNote(expense) }).eq('id', transferInId).eq('kind', 'transfer_in')
+  if (error) throw repaymentError(error)
+}
+
+/** 收到現金或還沒有紀錄：新增一筆轉入到指定帳戶，並連到這筆分帳支出 */
+export async function recordRepayment(expense: Transaction, accountId: string | null, amount: number, occurredAt: string): Promise<void> {
+  const { error } = await db().from('transactions').insert({
+    kind: 'transfer_in', amount, account_id: accountId, settles_id: expense.id, note: repaymentNote(expense),
+    occurred_at: occurredAt, source: 'manual', status: 'confirmed',
+  })
+  if (error) throw repaymentError(error)
 }

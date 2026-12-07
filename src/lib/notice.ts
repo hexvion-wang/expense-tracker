@@ -17,6 +17,15 @@ export function isCashWithdrawal(text: string): boolean {
 }
 const EXPENSE = /刷卡|消費|付款完成|付款成功|扣款|支付成功|交易成功/
 
+/**
+ * 銀行信裡的「信用卡繳款」通知不是消費（例如富邦「您繳納之信用卡帳款已入帳」：信件底下有
+ * 「信用卡即時消費通知」的廣告字，會被 Gmail 腳本一起抓進來）。
+ * 注意：國泰消費彙整信的頁面標題是「信用卡繳款入帳彙整通知」，所以不能只看「繳款入帳」。
+ */
+export function isCardPaymentNotice(text: string): boolean {
+  return /繳納之?信用卡帳款|信用卡帳款已入帳|繳款金額/.test(text)
+}
+
 /** 判斷推播的種類；外幣、廣告、看不懂的回傳 ignore */
 export function classifyNotice(text: string): NoticeKind {
   if (FOREIGN.test(text)) return 'ignore' // 外幣帳戶不自動處理（手動校正）

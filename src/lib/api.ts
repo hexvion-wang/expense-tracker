@@ -3,7 +3,7 @@ import type { Account, Category, IncomeRule, Rule, Transaction, TransactionInput
 import { findIncomeRule } from './incomeRules'
 import { findRule } from './rules'
 import { matchAccount, parseBankCategory, parseText } from './parser'
-import { classifyNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
+import { classifyNotice, isCardPaymentNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
 import { generateToken, sha256Hex } from './tokens'
 
 const db = () => supabase!
@@ -218,7 +218,7 @@ export async function processPending(rules: Rule[], accounts: Account[], categor
 
   for (const t of (data ?? []) as Transaction[]) {
     const text = t.raw_text ?? ''
-    const kind: NoticeKind = t.source === 'push' ? classifyNotice(text) : 'expense'
+    const kind: NoticeKind = t.source === 'push' ? classifyNotice(text) : isCardPaymentNotice(text) ? 'ignore' : 'expense'
     if (kind === 'ignore') {
       if (isEmptyNotice(text)) {
         // 捷徑沒有帶到通知內容：不刪，留在待確認並保留原文，方便看出捷徑實際送了什麼

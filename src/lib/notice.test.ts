@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bankOf, classifyNotice, isCashWithdrawal, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
+import { bankOf, classifyNotice, isCardPaymentNotice, isCashWithdrawal, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
 import { parseText } from './parser'
 import type { Account } from './types'
 
@@ -99,5 +99,24 @@ describe('isEmptyNotice', () => {
   it('有內文的通知、廣告都算有內容', () => {
     expect(isEmptyNotice(N.linePayMoney)).toBe(false)
     expect(isEmptyNotice(N.promo)).toBe(false)
+  })
+})
+
+describe('isCardPaymentNotice（信用卡繳款信不是消費）', () => {
+  // 富邦繳款信的格式（日期、金額、身分證都是假資料）；信件底下有「信用卡即時消費通知」的廣告字
+  const fubonPaid = [
+    '台北富邦銀行繳納信用卡帳款之訊息',
+    '親愛的客戶您好！(A12*****00)',
+    '感謝您使用富邦信用卡，您繳納之信用卡帳款已入帳，請詳閱下方內容：',
+    '\t\t繳款日期\t', '\t\t繳款金額\t', '\t\t說明\t', '\t\t115/01/02\t', '\t\t1,234\t', '\t\t自動扣繳\t',
+    '【信用卡即時消費通知不漏接，立即用手機點選綁定台北富邦LINE官方帳號吧! 點我綁定】',
+  ].join('\n')
+  it('富邦繳款信 → 是繳款通知', () => {
+    expect(isCardPaymentNotice(fubonPaid)).toBe(true)
+  })
+  it('消費通知信不受影響（包括國泰標題寫「信用卡繳款入帳彙整通知」的消費彙整信）', () => {
+    expect(isCardPaymentNotice('【國泰世華銀行】信用卡繳款入帳彙整通知\n消費彙整通知\n消費金額\t\nNT$350\t')).toBe(false)
+    expect(isCardPaymentNotice('富邦信用卡即時消費通知\n・授權金額： NT$ 1,200 元\n※ 是否常常忘記繳信用卡款呢?')).toBe(false)
+    expect(isCardPaymentNotice(N.fubonCard)).toBe(false)
   })
 })

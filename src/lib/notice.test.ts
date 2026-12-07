@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bankOf, classifyNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
+import { bankOf, classifyNotice, isCashWithdrawal, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
 import { parseText } from './parser'
 import type { Account } from './types'
 
@@ -14,6 +14,7 @@ const N = {
   cathayOut: '來源：國泰世華\n國泰世華\n【帳戶出帳通知】您於 2026/01/02 09:00:00 電子轉出,金額為NT$2,500元',
   cathayIn: '來源：國泰世華\n國泰世華\n【帳戶入帳通知】您於 2026/01/02 08:59:00 網銀外存,金額為NT$500元',
   cathayFx: '來源：國泰世華\n國泰世華\n【外幣出帳通知】自動化通路交易\n帳號：末五碼00000\n交易時間:2026/01/02 08:59:00\n摘要：台幣提款',
+  fubonCash: '來源：富邦+\n帳務通知\n【存款扣款-提領】您的存款帳號末四碼0000於01/02 09:00有金額扣款臺幣1,000元',
   promo: '來源：Richart\nRichart\n限時優惠！刷 Richart 卡滿 1,000 元送 100 元，立即登錄',
   hello: '來源：富邦+\n富邦+\n您的裝置已成功登入',
 }
@@ -22,10 +23,20 @@ describe('classifyNotice', () => {
   it.each([
     ['linePayMoney', 'expense'], ['linePayCard', 'expense'], ['fubonCard', 'expense'], ['richartCard', 'expense'],
     ['fubonIn', 'transfer_in'], ['cathayIn', 'transfer_in'],
-    ['richartOut', 'transfer_out'], ['cathayOut', 'transfer_out'],
+    ['richartOut', 'transfer_out'], ['cathayOut', 'transfer_out'], ['fubonCash', 'transfer_out'],
     ['cathayFx', 'ignore'], ['promo', 'ignore'], ['hello', 'ignore'],
   ] as const)('%s → %s', (key, kind) => {
     expect(classifyNotice(N[key])).toBe(kind)
+  })
+})
+
+describe('isCashWithdrawal（領現金）', () => {
+  it('富邦「存款扣款-提領」是領現金，讀得到金額', () => {
+    expect(isCashWithdrawal(N.fubonCash)).toBe(true)
+    expect(parseText(N.fubonCash, 'push', new Date(2026, 0, 2, 12, 0)).amount).toBe(1000)
+  })
+  it('轉帳、刷卡、外幣提款都不是', () => {
+    for (const k of ['richartOut', 'cathayOut', 'fubonCard', 'fubonIn', 'cathayFx'] as const) expect(isCashWithdrawal(N[k])).toBe(false)
   })
 })
 

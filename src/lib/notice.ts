@@ -7,7 +7,14 @@ export type NoticeKind = Kind | 'ignore'
 const FOREIGN = /外幣/
 const PROMO = /優惠|活動|抽獎|限時|好禮|登錄|折扣|專屬|邀請|加碼|首刷|滿\s*[\d,]+\s*[元送]|立即(?:申辦|領取|參加)|贈|紅利點數/
 const TRANSFER_IN = /入帳|轉入|存入|匯入|收款|退款|退刷/
-const TRANSFER_OUT = /轉出|出帳|提款|匯出|轉帳給|跨行轉/
+const TRANSFER_OUT = /轉出|出帳|提款|提領|取款|匯出|轉帳給|跨行轉|扣款-轉帳/
+// 從銀行帳戶領現金（例如富邦「【存款扣款-提領】…有金額扣款臺幣…」）：錢只是換到錢包，不是花掉
+const WITHDRAW = /提領|提款|取款|領現/
+
+/** 是不是「從銀行領現金」的通知（帳戶轉出、錢進到自己的錢包） */
+export function isCashWithdrawal(text: string): boolean {
+  return WITHDRAW.test(text) && !/轉帳|轉出|匯出|刷卡|消費/.test(text) && !FOREIGN.test(text)
+}
 const EXPENSE = /刷卡|消費|付款完成|付款成功|扣款|支付成功|交易成功/
 
 /** 判斷推播的種類；外幣、廣告、看不懂的回傳 ignore */

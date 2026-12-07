@@ -60,6 +60,8 @@ function cleanMerchant(s: string | undefined): string | null {
   if (/[「」『』]|本行|網路銀行|設定之|服務申請/.test(m)) return null
   // 交易動作不是商家（例如 Richart「09:30 刷卡消費」會被誤抓成「刷卡」）
   if (/^(刷卡|消費|交易|付款|扣款|支付|轉帳|轉出|入帳)/.test(m)) return null
+  // 國泰「暫無商店資訊」；單獨的兩個大寫字母多半是消費地區（TW、US），不是商家
+  if (/^暫無/.test(m) || /^[A-Z]{2}$/.test(m)) return null
   return m
 }
 
@@ -96,7 +98,8 @@ export function parseDate(text: string, now = new Date()): string | null {
     const d = new Date(+roc[1] + 1911, +roc[2] - 1, +roc[3], t ? +t[1] : 12, t ? +t[2] : 0)
     const diff = now.getTime() - d.getTime()
     if (!t && d.toDateString() === now.toDateString()) return null
-    return diff > -86_400_000 && diff < 90 * 86_400_000 ? d.toISOString() : null
+    if (diff > -86_400_000 && diff < 90 * 86_400_000) return d.toISOString()
+    // 不在範圍內的民國日期多半是信件底下的說明文字（例如國泰「基準日為104年9月1日」），改看其他日期
   }
   const full = text.match(/(20\d{2})[/.-](\d{1,2})[/.-](\d{1,2})\s*(?:(\d{1,2}):(\d{2}))?/)
   // 「12/03 10:21」或 Richart 的「12/03-18:53」
@@ -120,15 +123,55 @@ export function parseDate(text: string, now = new Date()): string | null {
 
 const TABLE_LABEL = /金額|日期|時間|商店|名稱|類別|地區|卡別|卡號|備註|特店|店家|商家|交易/
 
+/** 直式表格的標題：例如「消費金額」「商店名稱」「行動卡號後4碼」 */
+const CELL_LABEL = /^(?:[一-鿿]{0,4}(?:金額|日期|時間|名稱|類別|地區|卡別|卡號|備註|後4碼|後四碼))+$/
+const LOOKS_DATE = /^\d{2,4}[/.-]\d{1,2}[/.-]\d{1,2}$/
+const LOOKS_TIME = /^\d{1,2}:\d{2}(?::\d{2})?$/
+const LOOKS_MONEY = /^(?:NT\$|US\$|\$|[A-Z]{3}\s*)?-?[\d,]+(?:\.\d+)?\s*元?$/
+
+/** 這個數值放得進這個標題嗎？（空白儲存格會整行消失，要靠內容判斷是哪一欄） */
+function fits(label: string, v: string): boolean {
+  if (/日期/.test(label)) return LOOKS_DATE.test(v)
+  if (/時間/.test(label)) return LOOKS_TIME.test(v)
+  if (/金額/.test(label)) return LOOKS_MONEY.test(v)
+  if (/卡號|後4碼|後四碼/.test(label)) return /^[\d*＊xX]{4,}$/.test(v)
+  return !LOOKS_DATE.test(v) && !LOOKS_TIME.test(v) && !LOOKS_MONEY.test(v)
+}
+
+const singleCell = (l: string) => (/^[^\t]+\t$/.test(l) ? l.slice(0, -1).trim() : null)
+
 /**
- * Email 常用表格排版：一列標題、下一列數值（用 Tab 分隔）。
+ * 直式表格：每個儲存格各佔一行、以 Tab 結尾（國泰世華的 HTML 信件轉成文字後是這樣）。
+ * 先是一排標題、再一排數值；空白儲存格會整行消失，所以依內容把數值對到標題。
+ */
+function expandCellTables(lines: string[]): string[] {
+  const pairs: string[] = []
+  let i = 0
+  while (i < lines.length) {
+    const labels: string[] = []
+    for (let c = singleCell(lines[i] ?? ''); c != null && CELL_LABEL.test(c); c = singleCell(lines[++i] ?? '')) labels.push(c)
+    if (!labels.length) {
+      i++
+      continue
+    }
+    const vals: string[] = []
+    for (let c = singleCell(lines[i] ?? ''); c != null && !CELL_LABEL.test(c) && vals.length < labels.length; c = singleCell(lines[++i] ?? '')) vals.push(c)
+    let v = 0
+    if (labels.length >= 2) for (const label of labels) if (v < vals.length && fits(label, vals[v])) pairs.push(`${label}：${vals[v++]}`)
+  }
+  return pairs
+}
+
+/**
+ * Email 常用表格排版：一列標題、下一列數值（用 Tab 分隔），或每個儲存格各佔一行的直式表格。
  * 轉成「標題：數值」，放在最前面，讓後續規則優先使用。
  */
 export function expandTables(text: string): string {
   const lines = text.split('\n')
-  const pairs: string[] = []
+  const pairs: string[] = expandCellTables(lines)
   for (let i = 0; i + 1 < lines.length; i++) {
     if (!lines[i].includes('\t') || !lines[i + 1].includes('\t')) continue
+    if (singleCell(lines[i]) != null || singleCell(lines[i + 1]) != null) continue // 直式表格上面處理過了
     const head = lines[i].split('\t').map((c) => c.trim())
     const vals = lines[i + 1].split('\t').map((c) => c.trim())
     if (head.length !== vals.length) continue

@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Account, AccountType } from '../lib/types'
+import type { Account, AccountType, Category } from '../lib/types'
 import { ACCOUNT_TYPES } from '../lib/types'
-import { formatTWD } from '../lib/money'
+import { formatTWD, parseAmount } from '../lib/money'
 import Amount from '../components/Amount'
-import { addAdjustment, deleteAccount, saveAccount } from '../lib/api'
+import { addAdjustment, deleteAccount, saveAccount, saveTransaction } from '../lib/api'
+import { allocate } from '../lib/allocate'
+import SplitRows from '../components/SplitRows'
+import type { Row } from '../components/SplitRows'
 import { hasLongNumber, SENSITIVE_HINT } from '../lib/sensitive'
 
-interface Props { accounts: Account[]; onChanged: () => void }
+interface Props { accounts: Account[]; categories: Category[]; onChanged: () => void }
 
-export default function AssetsPage({ accounts, onChanged }: Props) {
+export default function AssetsPage({ accounts, categories, onChanged }: Props) {
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
   const [adjusting, setAdjusting] = useState<Account | null>(null)
   const [showArchived, setShowArchived] = useState(false)
@@ -83,7 +86,7 @@ export default function AssetsPage({ accounts, onChanged }: Props) {
       </p>
 
       {editing && <AccountForm account={editing === 'new' ? null : editing} nextOrder={accounts.length} onCancel={() => setEditing(null)} onDone={done} />}
-      {adjusting && <AdjustForm account={adjusting} onCancel={() => setAdjusting(null)} onDone={done} />}
+      {adjusting && <AdjustForm account={adjusting} categories={categories} onCancel={() => setAdjusting(null)} onDone={done} />}
     </>
   )
 }
@@ -184,23 +187,44 @@ function AccountForm({ account, nextOrder, onCancel, onDone }: {
   )
 }
 
-function AdjustForm({ account, onCancel, onDone }: { account: Account; onCancel: () => void; onDone: () => void }) {
+/** 對帳時錢變少的差額，預設歸到這個分類（沒有就是「待分類」） */
+const RECONCILE_CATEGORY = '生活花費'
+
+function AdjustForm({ account, categories, onCancel, onDone }: { account: Account; categories: Category[]; onCancel: () => void; onDone: () => void }) {
   const [mode, setMode] = useState<'set' | 'delta'>('set')
   const [value, setValue] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // 錢變少時，差額記成支出（可以分類、之後再拆）；現金帳戶預設打開
+  const [asExpense, setAsExpense] = useState(account.type === 'cash')
+  const [restCat, setRestCat] = useState<string | null>(categories.find((c) => c.name === RECONCILE_CATEGORY)?.id ?? null)
+  const [rows, setRows] = useState<Row[]>([])
   const n = parseSigned(value)
   const delta = n == null ? null : mode === 'set' ? Math.round((n - account.balance) * 100) / 100 : n
+  const spend = delta != null && delta < 0 && asExpense
+  const parts = spend ? allocate(-delta!, rows.map((r) => ({ categoryId: r.categoryId, amount: r.amount.trim() ? parseAmount(r.amount) ?? -1 : null })), restCat) : null
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (delta == null) return setError('請輸入數字')
     if (delta === 0) return onCancel()
     if (hasLongNumber(note)) return setError(SENSITIVE_HINT)
+    if (typeof parts === 'string') return setError(parts)
     setBusy(true)
     try {
-      await addAdjustment(account.id, delta, note.trim() || (mode === 'set' ? '對帳校正' : null))
+      if (parts) {
+        // 差額記成支出：一份一筆，都從這個帳戶扣
+        const when = new Date().toISOString()
+        for (const p of parts) {
+          await saveTransaction({
+            amount: p.amount, kind: 'expense', category_id: p.categoryId, account_id: account.id,
+            merchant: null, note: note.trim() || '對帳差額', occurred_at: when, raw_text: null,
+          })
+        }
+      } else {
+        await addAdjustment(account.id, delta, note.trim() || (mode === 'set' ? '對帳校正' : null))
+      }
       onDone()
     } catch (err) { setError((err as Error).message); setBusy(false) }
   }
@@ -223,9 +247,36 @@ function AdjustForm({ account, onCancel, onDone }: { account: Account; onCancel:
           <input className="amount-input" inputMode="decimal" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" />
           {delta != null && delta !== 0 && <span className="hint">將{delta > 0 ? '增加' : '減少'} {formatTWD(Math.abs(delta))}，校正後餘額 {formatTWD(account.balance + delta)}</span>}
         </label>
+        {delta != null && delta < 0 && (
+          <div className="field split-box">
+            <label className="split-toggle">
+              <span><span aria-hidden>🧾 </span>差額記成支出</span>
+              <input type="checkbox" role="switch" checked={asExpense} onChange={(e) => setAsExpense(e.target.checked)} />
+            </label>
+            {asExpense ? (
+              <>
+                <span className="hint">少掉的 {formatTWD(-delta)} 會記成支出（算進報表），之後可以在紀錄裡再拆到不同分類</span>
+                <label className="label" htmlFor="rest-cat">歸到</label>
+                <select id="rest-cat" value={restCat ?? ''} onChange={(e) => setRestCat(e.target.value || null)}>
+                  <option value="">🏷️ 待分類（之後再分）</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                </select>
+                {!categories.some((c) => c.name === RECONCILE_CATEGORY) && <span className="hint">想固定歸到「{RECONCILE_CATEGORY}」，可以到「分類」新增這個分類</span>}
+                <span className="label">知道其中幾筆是什麼？拆出來（選填）</span>
+                <SplitRows categories={categories} rows={rows} onChange={setRows} />
+                {Array.isArray(parts) && parts.length > 1 && (
+                  <span className="hint">會記 {parts.length} 筆：{parts.map((p) => `${categories.find((c) => c.id === p.categoryId)?.name ?? '待分類'} ${formatTWD(p.amount)}`).join('、')}</span>
+                )}
+                {typeof parts === 'string' && <span className="hint warn">{parts}</span>}
+              </>
+            ) : (
+              <span className="hint">只調整餘額，不算進支出和報表</span>
+            )}
+          </div>
+        )}
         <label className="field">
           <span className="label">說明（選填）</span>
-          <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={mode === 'set' ? '對帳校正' : '例如：薪水入帳、繳卡費'} />
+          <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={spend ? '對帳差額' : mode === 'set' ? '對帳校正' : '例如：薪水入帳、繳卡費'} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>儲存</button>

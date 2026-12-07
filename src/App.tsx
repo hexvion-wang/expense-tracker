@@ -219,7 +219,7 @@ function Shell({ email }: { email: string }) {
         {tab === 'reports' && (
           <ReportsPage month={month} onMonthChange={setMonth} transactions={transactions} categories={categories} />
         )}
-        {tab === 'assets' && <AssetsPage accounts={accounts} onChanged={() => loadAccounts().catch(fail)} />}
+        {tab === 'assets' && <AssetsPage accounts={accounts} categories={categories} onChanged={() => { loadAccounts().catch(fail); loadTransactions().catch(() => {}) }} />}
         {tab === 'settings' && (
           <>
             <CategoriesPage categories={categories} onChanged={() => { loadCategories().catch(fail); loadTransactions().catch(() => {}) }} />

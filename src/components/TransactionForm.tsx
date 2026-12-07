@@ -8,6 +8,9 @@ import { othersShare } from '../lib/report'
 import { findRule } from '../lib/rules'
 import { matchAccount, parseText } from '../lib/parser'
 import { formatTWD } from '../lib/money'
+import { allocate } from '../lib/allocate'
+import SplitRows from './SplitRows'
+import type { Row } from './SplitRows'
 
 interface Props {
   categories: Category[]
@@ -43,6 +46,9 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasted, setPasted] = useState('')
   const [pasteResult, setPasteResult] = useState<string | null>(null)
+  // 拆到其他分類（只有編輯既有的支出時）：原本這筆留下剩餘，拆出的每份新增一筆
+  const [catSplit, setCatSplit] = useState<Row[]>([])
+  const canCatSplit = !!editing && isExpense
   const activeAccounts = accounts.filter((a) => !a.archived || a.id === accountId)
   // 帳戶列可以左右捲動：打開時把已選的帳戶捲到看得見的位置
   const accountRow = useRef<HTMLDivElement>(null)
@@ -102,11 +108,26 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
     const split = canSplit && splitOn
     if (split && sharedValue == null) return setError('請輸入別人要還你的金額，或關閉分帳')
     if (split && sharedValue! > value) return setError('別人要還的金額不能超過總額')
+    // 拆到其他分類：先算好每一份，錯了就不存
+    const pieces = canCatSplit && catSplit.length
+      ? allocate(value, catSplit.map((r) => ({ categoryId: r.categoryId, amount: r.amount.trim() ? parseAmount(r.amount) ?? -1 : null })), categoryId, { keepRest: true })
+      : null
+    if (typeof pieces === 'string') return setError(pieces)
+    const keep = pieces ? pieces[0].amount : value
+    if (split && sharedValue! > keep) return setError('拆完後這筆剩下的金額，要大於等於別人要還的金額')
     setBusy(true)
     setError(null)
     try {
+      // 先新增拆出去的幾筆，再把原本這筆改成剩下的金額（同帳戶、同時間，帳戶餘額不變）
+      for (const p of pieces?.slice(1) ?? []) {
+        await saveTransaction({
+          amount: p.amount, kind: 'expense', category_id: p.categoryId, account_id: accountId,
+          merchant: merchant.trim() || null, note: note.trim() || null,
+          occurred_at: new Date(when).toISOString(), raw_text: null,
+        })
+      }
       await saveTransaction({
-        amount: value,
+        amount: keep,
         kind,
         category_id: isExpense ? categoryId ?? categories.find((c) => c.name === '其他')?.id ?? null : null,
         account_id: accountId,
@@ -240,6 +261,26 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
             ))}
           </div>
         </div>}
+
+        {canCatSplit && (
+          <div className="field">
+            {catSplit.length === 0 ? (
+              <button type="button" className="secondary fit" onClick={() => setCatSplit([{ categoryId: null, amount: '' }])}>✂️ 拆到其他分類</button>
+            ) : (
+              <>
+                <span className="label">拆到其他分類（例如對帳差額裡有吃飯和看醫生）</span>
+                <SplitRows categories={categories} rows={catSplit} onChange={setCatSplit} />
+                {(() => {
+                  if (amountValue == null) return null
+                  const r = allocate(amountValue, catSplit.map((x) => ({ categoryId: x.categoryId, amount: x.amount.trim() ? parseAmount(x.amount) ?? -1 : null })), categoryId, { keepRest: true })
+                  return typeof r === 'string'
+                    ? <span className="hint warn">{r}</span>
+                    : <span className="hint">這筆會留下 <strong>{formatTWD(r[0].amount)}</strong>，另外新增 {r.length - 1} 筆；付款帳戶和時間都一樣，餘額不變</span>
+                })()}
+              </>
+            )}
+          </div>
+        )}
 
         {activeAccounts.length > 0 && (
           <div className="field">

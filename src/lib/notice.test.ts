@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bankOf, classifyNotice, isCardPaymentNotice, isCashWithdrawal, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
+import { bankOf, classifyNotice, isAdvanceNotice, isCardPaymentNotice, isCashWithdrawal, isEmptyNotice, matchNoticeAccount, parseBalanceAfter } from './notice'
 import { parseText } from './parser'
 import type { Account } from './types'
 
@@ -17,6 +17,8 @@ const N = {
   fubonCash: '來源：富邦+\n帳務通知\n【存款扣款-提領】您的存款帳號末四碼0000於01/02 09:00有金額扣款臺幣1,000元',
   promo: '來源：Richart\nRichart\n限時優惠！刷 Richart 卡滿 1,000 元送 100 元，立即登錄',
   hello: '來源：富邦+\n富邦+\n您的裝置已成功登入',
+  fubonAhead: '來源：富邦+\n帳務通知\n【預約轉帳通知】您的存款帳號末四碼0000預計於01/02轉帳扣款臺幣1,000元，請留意帳戶餘額',
+  fubonAheadDone: '來源：富邦+\n帳務通知\n【存款扣款-預約轉帳】您的存款帳號末四碼0000於01/02 06:00有金額扣款臺幣1,000元',
 }
 
 describe('classifyNotice', () => {
@@ -24,9 +26,20 @@ describe('classifyNotice', () => {
     ['linePayMoney', 'expense'], ['linePayCard', 'expense'], ['fubonCard', 'expense'], ['richartCard', 'expense'],
     ['fubonIn', 'transfer_in'], ['cathayIn', 'transfer_in'],
     ['richartOut', 'transfer_out'], ['cathayOut', 'transfer_out'], ['fubonCash', 'transfer_out'],
-    ['cathayFx', 'ignore'], ['promo', 'ignore'], ['hello', 'ignore'],
+    ['cathayFx', 'ignore'], ['promo', 'ignore'], ['hello', 'ignore'], ['fubonAhead', 'ignore'],
   ] as const)('%s → %s', (key, kind) => {
     expect(classifyNotice(N[key])).toBe(kind)
+  })
+})
+
+describe('isAdvanceNotice（預告通知）', () => {
+  it('預計轉帳的提醒不記，真的扣款了才記', () => {
+    expect(isAdvanceNotice(N.fubonAhead)).toBe(true)
+    expect(isAdvanceNotice(N.fubonAheadDone)).toBe(false)
+    expect(classifyNotice(N.fubonAheadDone)).not.toBe('ignore')
+  })
+  it('一般消費、轉帳通知都不是預告', () => {
+    for (const k of ['linePayMoney', 'fubonCard', 'richartCard', 'fubonIn', 'richartOut', 'cathayOut', 'fubonCash'] as const) expect(isAdvanceNotice(N[k])).toBe(false)
   })
 })
 

@@ -16,6 +16,14 @@ export function isCashWithdrawal(text: string): boolean {
   return WITHDRAW.test(text) && !/轉帳|轉出|匯出|刷卡|消費/.test(text) && !FOREIGN.test(text)
 }
 const EXPENSE = /刷卡|消費|付款完成|付款成功|扣款|支付成功|交易成功/
+// 預告通知（例如預約轉帳「預計於12/08扣款」）：錢還沒動，等真的扣款的通知再記
+const AHEAD = /預計|將於|即將|預定/
+const DONE = /成功|已(?:完成|執行|扣款|轉出|入帳)|有金額(?:扣款|入帳)/
+
+/** 是不是「還沒發生」的預告通知 */
+export function isAdvanceNotice(text: string): boolean {
+  return AHEAD.test(text) && !DONE.test(text)
+}
 
 /**
  * 銀行信裡的「信用卡繳款」通知不是消費（例如富邦「您繳納之信用卡帳款已入帳」：信件底下有
@@ -30,6 +38,7 @@ export function isCardPaymentNotice(text: string): boolean {
 export function classifyNotice(text: string): NoticeKind {
   if (FOREIGN.test(text)) return 'ignore' // 外幣帳戶不自動處理（手動校正）
   if (PROMO.test(text) && !/付款完成|刷卡消費|消費通知/.test(text)) return 'ignore'
+  if (isAdvanceNotice(text)) return 'ignore' // 預告，錢還沒動
   if (TRANSFER_IN.test(text) && !EXPENSE.test(text.replace(/退刷|退款/g, ''))) return 'transfer_in'
   if (TRANSFER_OUT.test(text) && !/刷卡|信用卡消費|付款完成/.test(text)) return 'transfer_out'
   if (EXPENSE.test(text)) return 'expense'

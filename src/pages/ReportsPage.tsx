@@ -24,7 +24,6 @@ export default function ReportsPage({ month, onMonthChange, transactions, catego
   const rows = byCategory(transactions, categories)
   const sum = total(transactions)
   const slices = foldCategories(rows, 3)
-  const budget = categories.reduce((s, c) => s + (c.monthly_budget ?? 0), 0)
 
   // 近 6 個月趨勢：另外抓 6 個月的資料
   const [history, setHistory] = useState<Transaction[]>([])
@@ -84,7 +83,7 @@ export default function ReportsPage({ month, onMonthChange, transactions, catego
             </div>
           )}
         </div>
-        {error ? <p className="error">讀取失敗：{error}</p> : <TrendLine key={`${month.year}-${month.month}`} points={trend} budget={budget} income={income} showIncome={trendMode === 'both'} />}
+        {error ? <p className="error">讀取失敗：{error}</p> : <TrendLine key={`${month.year}-${month.month}`} points={trend} income={income} showIncome={trendMode === 'both'} />}
       </section>
     </>
   )

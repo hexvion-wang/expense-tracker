@@ -10,14 +10,14 @@ interface Point { month: Month; amount: number }
  * showIncome 時另畫灰色收入線；否則收入只出現在上方文字，支出線不會被薪水壓平。
  * 點每個月份的範圍（比點本身大）可查看金額；預設顯示最新月份。
  */
-export default function TrendLine({ points, budget, income, showIncome = false }: {
-  points: Point[]; budget: number; income?: Point[]; showIncome?: boolean
+export default function TrendLine({ points, income, showIncome = false }: {
+  points: Point[]; income?: Point[]; showIncome?: boolean
 }) {
   const [picked, setPicked] = useState(points.length - 1)
   const W = 320, H = 150, padX = 16, padTop = 16, padBottom = 26
   const hasIncome = !!income && income.some((p) => p.amount > 0)
   const drawIncome = hasIncome && showIncome
-  const max = Math.max(1, budget, ...points.map((p) => p.amount), ...(drawIncome ? income!.map((p) => p.amount) : [])) * 1.12
+  const max = Math.max(1, ...points.map((p) => p.amount), ...(drawIncome ? income!.map((p) => p.amount) : [])) * 1.12
   const x = (i: number) => padX + (i * (W - padX * 2)) / Math.max(1, points.length - 1)
   const y = (v: number) => padTop + (1 - v / max) * (H - padTop - padBottom)
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.amount).toFixed(1)}`).join(' ')
@@ -54,12 +54,6 @@ export default function TrendLine({ points, budget, income, showIncome = false }
           </linearGradient>
         </defs>
         <line x1={padX} x2={W - padX} y1={H - padBottom} y2={H - padBottom} stroke="var(--line)" strokeWidth="1" />
-        {budget > 0 && (
-          <g>
-            <line x1={padX} x2={W - padX} y1={y(budget)} y2={y(budget)} stroke="var(--text-3)" strokeWidth="1.5" strokeDasharray="5 5" />
-            <text x={W - padX} y={y(budget) - 6} textAnchor="end" className="trend-label">預算 {formatTWD(budget)}</text>
-          </g>
-        )}
         {drawIncome && <path d={incomeLine} fill="none" stroke="var(--chart-2)" strokeWidth="2" strokeLinejoin="round" />}
         {drawIncome && income!.map((p, i) => <circle key={`i${i}`} cx={x(i)} cy={y(p.amount)} r="3" fill="var(--chart-2)" />)}
         <path d={area} fill="url(#trendFill)" />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CategoryTotal } from '../lib/report'
 import type { RecentEntry } from '../lib/notifications'
 import Amount from './Amount'
+import { Glyph } from './Glyph'
 
 export interface BellData {
   uncategorized: number
@@ -58,28 +59,28 @@ export default function Bell({ data, onOpen, onFilter, onBudget, onReceivables, 
             <ul className="notice-list">
               {data.uncategorized > 0 && (
                 <li><button className="notice" onClick={() => go(() => onFilter('uncategorized'))}>
-                  <span className="notice-icon" aria-hidden>🏷️</span>
+                  <span className="notice-icon" aria-hidden><Glyph icon="🏷️" /></span>
                   <span className="notice-main"><span>{data.uncategorized} 筆消費待分類</span><span className="muted small">點進去選分類</span></span>
                   <span className="chev" aria-hidden>›</span>
                 </button></li>
               )}
               {data.review > 0 && (
                 <li><button className="notice" onClick={() => go(() => onFilter('review'))}>
-                  <span className="notice-icon" aria-hidden>⚠️</span>
+                  <span className="notice-icon" aria-hidden><Glyph icon="⚠️" /></span>
                   <span className="notice-main"><span>{data.review} 筆待確認</span><span className="muted small">讀不到金額、外幣，或沒配對到的轉出</span></span>
                   <span className="chev" aria-hidden>›</span>
                 </button></li>
               )}
               {data.receivables > 0 && (
                 <li><button className="notice" onClick={() => go(onReceivables)}>
-                  <span className="notice-icon" aria-hidden>🤝</span>
+                  <span className="notice-icon" aria-hidden><Glyph icon="🤝" /></span>
                   <span className="notice-main"><span>{data.receivables} 筆分帳待收款</span><span className="muted small">共 <Amount value={data.receivableSum} />，收到錢時點進去標記</span></span>
                   <span className="chev" aria-hidden>›</span>
                 </button></li>
               )}
               {data.overBudget.length > 0 && (
                 <li><button className="notice" onClick={() => go(onBudget)}>
-                  <span className="notice-icon" aria-hidden>💸</span>
+                  <span className="notice-icon" aria-hidden><Glyph icon="💸" /></span>
                   <span className="notice-main">
                     <span>本月 {data.overBudget.length} 個分類超出預算</span>
                     <span className="muted small">
@@ -91,7 +92,7 @@ export default function Bell({ data, onOpen, onFilter, onBudget, onReceivables, 
               )}
               {data.backupDue && (
                 <li className="notice notice-backup">
-                  <span className="notice-icon" aria-hidden>🗄️</span>
+                  <span className="notice-icon" aria-hidden><Glyph icon="🗄️" /></span>
                   <span className="notice-main">
                     <span>{data.daysSinceBackup == null ? '還沒有做過完整備份' : `已 ${data.daysSinceBackup} 天沒有完整備份`}</span>
                     <span className="notice-actions">

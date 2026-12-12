@@ -4,6 +4,7 @@ import type { Account, Category, Rule } from '../lib/types'
 import { ACCOUNT_TYPES } from '../lib/types'
 import { applyRulesToUncategorized, deleteRule, saveRule } from '../lib/api'
 import { validatePattern } from '../lib/rules'
+import { Glyph } from './Glyph'
 
 interface Props { rules: Rule[]; categories: Category[]; accounts: Account[]; onChanged: () => void }
 
@@ -40,7 +41,7 @@ export default function RulesSection({ rules, categories, accounts, onChanged }:
             return (
               <li key={r.id}>
                 <button className={`tx${r.enabled ? '' : ' disabled'}`} onClick={() => setEditing(r)}>
-                  <span className="tx-icon" aria-hidden>{c?.icon ?? '❔'}</span>
+                  <span className="tx-icon" aria-hidden><Glyph icon={c?.icon ?? '❔'} /></span>
                   <span className="tx-main">
                     <span className="tx-title">{r.match_type === 'regex' ? '符合' : '包含'}「{r.pattern}」{!r.enabled && '（停用）'}</span>
                     <span className="tx-sub">→ {c?.name ?? '未分類'}{a ? ` · ${a.name}` : ''}{r.note_template ? ` · ${r.note_template}` : ''}</span>

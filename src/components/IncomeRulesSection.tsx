@@ -5,6 +5,7 @@ import { ACCOUNT_TYPES } from '../lib/types'
 import { applyIncomeRulesToPast, deleteIncomeRule, saveIncomeRule } from '../lib/api'
 import { parseAmount } from '../lib/money'
 import Amount from './Amount'
+import { Glyph } from './Glyph'
 
 interface Props { rules: IncomeRule[]; accounts: Account[]; onChanged: () => void }
 
@@ -39,7 +40,7 @@ export default function IncomeRulesSection({ rules, accounts, onChanged }: Props
           {rules.map((r) => (
             <li key={r.id}>
               <button className={`tx${r.enabled ? '' : ' disabled'}`} onClick={() => setEditing(r)}>
-                <span className="tx-icon" aria-hidden>💰</span>
+                <span className="tx-icon" aria-hidden><Glyph icon="💰" /></span>
                 <span className="tx-main">
                   <span className="tx-title">{r.label}{!r.enabled && '（停用）'}</span>
                   <span className="tx-sub">{name(r.account_id)} 入帳 ≥ <Amount value={r.min_amount} /></span>

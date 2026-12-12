@@ -11,6 +11,7 @@ import { formatTWD } from '../lib/money'
 import { allocate } from '../lib/allocate'
 import SplitRows from './SplitRows'
 import type { Row } from './SplitRows'
+import { Glyph } from './Glyph'
 
 interface Props {
   categories: Category[]
@@ -256,7 +257,7 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
               <button type="button" key={c.id} aria-pressed={c.id === categoryId}
                 className={`chip cat-tile${c.id === categoryId ? ' selected' : ''}`}
                 onClick={() => { setCategoryId(c.id); setTouched((t) => ({ ...t, category: true })) }}>
-                <span className="cat-icon">{c.icon}</span> <span className="cat-name">{c.name}</span>
+                <span className="cat-icon"><Glyph icon={c.icon} /></span> <span className="cat-name">{c.name}</span>
               </button>
             ))}
           </div>

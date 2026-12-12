@@ -9,6 +9,7 @@ import { allocate } from '../lib/allocate'
 import SplitRows from '../components/SplitRows'
 import type { Row } from '../components/SplitRows'
 import { hasLongNumber, SENSITIVE_HINT } from '../lib/sensitive'
+import { Glyph } from '../components/Glyph'
 
 interface Props { accounts: Account[]; categories: Category[]; onChanged: () => void }
 
@@ -63,7 +64,7 @@ export default function AssetsPage({ accounts, categories, onChanged }: Props) {
                 {list.map((a) => (
                   <li key={a.id} className="account-row">
                     <button className="tx" onClick={() => setEditing(a)}>
-                      <span className={`tx-icon acct-tile acct-${a.type}`} aria-hidden>{ACCOUNT_TYPES[a.type].icon}</span>
+                      <span className={`tx-icon acct-tile acct-${a.type}`} aria-hidden><Glyph icon={ACCOUNT_TYPES[a.type].icon} /></span>
                       <span className="tx-main">
                         <span className="tx-title">{a.name}{a.archived && '（已封存）'}</span>
                         <span className="tx-sub">{[a.institution, a.last4 && `末四碼 ${a.last4}`].filter(Boolean).join(' · ')}</span>

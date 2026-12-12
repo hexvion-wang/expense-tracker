@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { Category } from '../lib/types'
 import { deleteCategory, saveCategory } from '../lib/api'
 import { formatTWD, parseAmount } from '../lib/money'
+import { Glyph, GlyphPicker } from '../components/Glyph'
 
 interface Props {
   categories: Category[]
@@ -22,7 +23,7 @@ export default function CategoriesPage({ categories, onChanged }: Props) {
           {categories.map((c) => (
             <li key={c.id}>
               <button className="tx" onClick={() => setEditing(c)}>
-                <span className="tx-icon" aria-hidden>{c.icon}</span>
+                <span className="tx-icon" aria-hidden><Glyph icon={c.icon} /></span>
                 <span className="tx-main"><span className="tx-title">{c.name}</span></span>
                 <span className="muted small">{c.monthly_budget ? `預算 ${formatTWD(c.monthly_budget)}` : '未設預算'}</span>
               </button>
@@ -73,15 +74,13 @@ function CategoryForm({ category, nextOrder, onCancel, onDone }: {
           <h2>{category ? '編輯分類' : '新增分類'}</h2>
           <button className="link strong" disabled={busy}>儲存</button>
         </div>
-        <div className="row">
-          <label className="field icon-field">
-            <span className="label">圖示</span>
-            <input value={icon} maxLength={4} onChange={(e) => setIcon(e.target.value)} />
-          </label>
-          <label className="field grow">
-            <span className="label">名稱</span>
-            <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} autoFocus={!category} />
-          </label>
+        <label className="field">
+          <span className="label">名稱</span>
+          <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} autoFocus={!category} />
+        </label>
+        <div className="field">
+          <span className="label">圖示</span>
+          <GlyphPicker value={icon} onChange={setIcon} />
         </div>
         <label className="field">
           <span className="label">每月預算（選填，NT$）</span>

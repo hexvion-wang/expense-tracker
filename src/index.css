@@ -535,3 +535,20 @@ button.primary, .tabbar button.fab {
 .bell-badge { background: var(--accent); color: #fff; box-shadow: 0 0 0 3px var(--bg); }
 .bell-dot { background: var(--accent); }
 input:focus, textarea:focus, select:focus { outline-color: rgb(146 32 60 / 0.6); }
+
+/* 線條圖示（跟股票 Dashboard 同一套）：線條顏色跟著文字顏色走 */
+.glyph { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tx-icon, .notice-icon { color: var(--accent); }
+.tx.income .tx-icon { color: #1F8A5A; background: rgb(31 138 90 / 0.08); border-color: rgb(31 138 90 / 0.16); }
+.tx.transfer .tx-icon { color: var(--text-2); }
+.cat-icon { display: grid; place-items: center; height: 24px; color: var(--accent); }
+.chip.selected .cat-icon { color: var(--accent-deep); }
+.legend-name { display: flex; align-items: center; gap: 8px; }
+.legend-icon { display: grid; place-items: center; color: var(--accent); flex: none; }
+.acct-tile .glyph { width: 22px; height: 22px; }
+.tabbar button span { filter: none; opacity: 1; display: grid; place-items: center; height: 26px; }
+.tabbar button:not(.active) span { color: var(--text-3); }
+.tabbar button.active span { color: var(--accent); }
+.tabbar button.fab span { color: #fff; }
+.glyph-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: 6px; }
+.glyph-pick .cat-name { font-size: 12px; }

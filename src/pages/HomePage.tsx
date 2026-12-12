@@ -5,6 +5,7 @@ import Amount from '../components/Amount'
 import { groupByDay, incomeTotal, myShare, total } from '../lib/report'
 import { formatTWD } from '../lib/money'
 import MonthSwitcher from '../components/MonthSwitcher'
+import { Glyph } from '../components/Glyph'
 
 interface Props {
   month: Month
@@ -87,7 +88,7 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
                   return (
                     <li key={t.id}>
                       <button className="tx income" onClick={() => onEdit(t)}>
-                        <span className="tx-icon" aria-hidden>💰</span>
+                        <span className="tx-icon" aria-hidden><Glyph icon="💰" /></span>
                         <span className="tx-main">
                           <span className="tx-title">{t.note || '收入'} · {accountName(t.account_id)}</span>
                           <span className="tx-sub">{fmtTime(t.occurred_at)}</span>
@@ -102,7 +103,7 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
                   return (
                     <li key={t.id}>
                       <button className="tx transfer" onClick={() => onEdit(t)}>
-                        <span className="tx-icon" aria-hidden>{out ? '↗️' : '↙️'}</span>
+                        <span className="tx-icon" aria-hidden><Glyph icon={out ? '↗️' : '↙️'} /></span>
                         <span className="tx-main">
                           <span className="tx-title">{out ? '轉出' : '轉入'} · {accountName(t.account_id)}</span>
                           <span className="tx-sub">{[systemNote ?? t.note, fmtTime(t.occurred_at)].filter(Boolean).join(' · ')}</span>
@@ -122,7 +123,7 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
                 return (
                   <li key={t.id}>
                     <button className="tx" onClick={() => onEdit(t)}>
-                      <span className="tx-icon" aria-hidden>{c?.icon ?? '🏷️'}</span>
+                      <span className="tx-icon" aria-hidden><Glyph icon={c?.icon ?? '🏷️'} /></span>
                       <span className="tx-main">
                         <span className="tx-title">{t.merchant || c?.name || '待分類'}</span>
                         <span className="tx-sub">{sub.filter(Boolean).join(' · ')}</span>

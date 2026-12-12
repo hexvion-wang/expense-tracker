@@ -24,6 +24,7 @@ import HomePage from './pages/HomePage'
 import ReportsPage from './pages/ReportsPage'
 import AssetsPage from './pages/AssetsPage'
 import CategoriesPage from './pages/CategoriesPage'
+import { Glyph } from './components/Glyph'
 
 function signOut() {
   setLockSettings(null) // 登出時一併關閉這台裝置的 App 鎖
@@ -246,7 +247,7 @@ function Shell({ email }: { email: string }) {
             <button key="add" className="fab" aria-label="新增支出" onClick={() => setForm('new')}><span aria-hidden>＋</span></button>
           ) : (
             <button key={key} className={tab === key ? 'active' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
-              <span aria-hidden>{icon}</span>{label}
+              <span aria-hidden><Glyph icon={icon} size={24} /></span>{label}
             </button>
           ))}
       </nav>

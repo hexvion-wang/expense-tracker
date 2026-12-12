@@ -8,6 +8,7 @@ import Amount from '../components/Amount'
 import Donut, { SliceDot } from '../components/Donut'
 import TrendLine from '../components/TrendLine'
 import { getItem, setItem } from '../lib/storage'
+import { Glyph } from '../components/Glyph'
 
 // 折線圖要不要畫收入線：只記在這支手機
 const TREND_MODE_KEY = 'trend-mode'
@@ -53,7 +54,7 @@ export default function ReportsPage({ month, onMonthChange, transactions, catego
                 <li key={s.key}>
                   <div className="legend-row">
                     <SliceDot index={i} />
-                    <span className="legend-name">{s.icon} {s.name}</span>
+                    <span className="legend-name"><span className="legend-icon"><Glyph icon={s.icon} size={18} /></span>{s.name}</span>
                     <span className="legend-pct muted small">{Math.round(s.share * 100)}%</span>
                     <span className="legend-amt"><Amount value={s.amount} /></span>
                   </div>

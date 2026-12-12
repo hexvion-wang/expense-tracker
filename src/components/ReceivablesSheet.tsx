@@ -4,6 +4,7 @@ import { ACCOUNT_TYPES } from '../lib/types'
 import { linkRepayment, listRepaymentCandidates, recordRepayment } from '../lib/api'
 import { formatTWD, parseAmount } from '../lib/money'
 import Amount from './Amount'
+import { Glyph } from './Glyph'
 
 interface Props {
   receivables: Transaction[]
@@ -42,7 +43,7 @@ export default function ReceivablesSheet({ receivables, accounts, onClose, onCha
                       {receivables.map((t) => (
                         <li key={t.id}>
                           <button className="notice" onClick={() => { setStatus(null); setPicked(t) }}>
-                            <span className="notice-icon" aria-hidden>🤝</span>
+                            <span className="notice-icon" aria-hidden><Glyph icon="🤝" /></span>
                             <span className="notice-main">
                               <span>{t.merchant || '分帳'}</span>
                               <span className="muted small">{fmtDay(t.occurred_at)} · 總額 {formatTWD(t.amount ?? 0)}</span>
@@ -103,7 +104,7 @@ function Receive({ expense, accounts, onDone }: { expense: Transaction; accounts
                 <li key={c.id}>
                   <button className="notice" disabled={busy}
                     onClick={() => run(() => linkRepayment(expense, c.id), `已把 ${fmtTime(c.occurred_at)} 的轉入連到 ${expense.merchant || '分帳'}`)}>
-                    <span className="notice-icon" aria-hidden>↙️</span>
+                    <span className="notice-icon" aria-hidden><Glyph icon="↙️" /></span>
                     <span className="notice-main">
                       <span>轉入 · {accountName(c.account_id)}</span>
                       <span className="muted small">{fmtTime(c.occurred_at)}{c.amount === owed ? ' · ✓ 金額相符' : ''}</span>

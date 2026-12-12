@@ -58,7 +58,7 @@ export default function App() {
     return (
       <main className="app auth">
         <div className="brand">
-          <img className="brand-tile" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
+          <img className="brand-tile" src={`${import.meta.env.BASE_URL}icon-v2.svg`} alt="" />
           <h1>我的記帳本</h1>
           <p className="muted">私人記帳・只有你看得到</p>
         </div>

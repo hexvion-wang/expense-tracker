@@ -2,7 +2,7 @@ import type { Account, Category, Transaction } from '../lib/types'
 import { UNPAIRED_NOTE } from '../lib/api'
 import type { Month } from '../lib/money'
 import Amount from '../components/Amount'
-import { groupByDay, incomeTotal, myShare, total } from '../lib/report'
+import { budgetUse, groupByDay, incomeTotal, myShare, total } from '../lib/report'
 import { formatTWD } from '../lib/money'
 import MonthSwitcher from '../components/MonthSwitcher'
 import { Glyph } from '../components/Glyph'
@@ -24,7 +24,8 @@ interface Props {
 
 export default function HomePage({ month, onMonthChange, transactions, categories, accounts, onEdit, filter, filtered, onClearFilter, unsettled }: Props) {
   const sum = total(transactions)
-  const budget = categories.reduce((s, c) => s + (c.monthly_budget ?? 0), 0)
+  // 預算只跟「有設預算的分類」比，跟股票 Dashboard 的算法一樣
+  const { budget, spent: budgetSpent } = budgetUse(transactions, categories)
   const isExpense = (t: Transaction) => (t.kind ?? 'expense') === 'expense'
   const shown = filter === 'all' ? transactions : filtered
   const accountName = (id: string | null) => accounts.find((a) => a.id === id)?.name ?? '未指定帳戶'
@@ -46,14 +47,14 @@ export default function HomePage({ month, onMonthChange, transactions, categorie
         <p className="total"><Amount value={sum} /></p>
         {budget > 0 && (
           <>
-            <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={sum}>
-              <div className={`meter-fill${sum > budget ? ' over' : ''}`} style={{ width: `${Math.min(100, (sum / budget) * 100)}%` }} />
+            <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={budgetSpent}>
+              <div className={`meter-fill${budgetSpent > budget ? ' over' : ''}`} style={{ width: `${Math.min(100, (budgetSpent / budget) * 100)}%` }} />
             </div>
             <p className="small hero-budget">
-              {sum > budget
-                ? <span className="warn">⚠️ 超出預算 <Amount value={sum - budget} /></span>
-                : <span className="label">預算剩餘 <Amount value={budget - sum} /></span>}
-              <span className="muted">總預算 <Amount value={budget} /></span>
+              {budgetSpent > budget
+                ? <span className="warn">⚠️ 超出預算 <Amount value={budgetSpent - budget} /></span>
+                : <span className="label">預算剩餘 <Amount value={budget - budgetSpent} /></span>}
+              <span className="muted">已用 <Amount value={budgetSpent} /> / <Amount value={budget} /></span>
             </p>
           </>
         )}

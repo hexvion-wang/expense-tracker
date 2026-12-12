@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byCategory, foldCategories, incomeTotal, monthlyTotals, myShare, othersShare, total } from './report'
+import { budgetUse, byCategory, foldCategories, incomeTotal, monthlyTotals, myShare, othersShare, total } from './report'
 import type { Category, Transaction } from './types'
 
 const cats: Category[] = [
@@ -73,5 +73,16 @@ describe('分帳', () => {
     expect(othersShare(3000, 2)).toBe(1500)
     expect(othersShare(1000, 3)).toBe(666.67)
     expect(othersShare(100, 4)).toBe(75)
+  })
+})
+
+describe('budgetUse（首頁預算，跟股票 Dashboard 一樣只算有設預算的分類）', () => {
+  it('沒設預算的分類、未分類、待確認、分帳別人的部分都不算', () => {
+    const split = { ...tx(1000, 'food'), shared_amount: 600 }
+    const r = budgetUse([tx(300, 'food'), split, tx(8000, 'sub'), tx(50, null), tx(999, 'food', undefined, 'pending')], cats)
+    expect(r).toEqual({ budget: 5000, spent: 700 })
+  })
+  it('沒有任何分類設預算時，預算是 0', () => {
+    expect(budgetUse([tx(100, 'sub')], cats.map((c) => ({ ...c, monthly_budget: null })))).toEqual({ budget: 0, spent: 0 })
   })
 })

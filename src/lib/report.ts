@@ -103,3 +103,11 @@ export function monthlyIncome(txs: Transaction[], end: Month, n: number): { mont
     })),
   }))
 }
+
+/** 預算用量：只算「有設預算的分類」的花費，跟這些分類的預算總和比（沒設預算的分類不算進來） */
+export function budgetUse(txs: Transaction[], categories: Category[]): { budget: number; spent: number } {
+  const budgeted = new Map(categories.filter((c) => (c.monthly_budget ?? 0) > 0).map((c) => [c.id, c.monthly_budget as number]))
+  const budget = [...budgeted.values()].reduce((s, b) => s + b, 0)
+  const spent = txs.filter((t) => counted(t) && t.category_id != null && budgeted.has(t.category_id)).reduce((s, t) => s + myShare(t), 0)
+  return { budget, spent: Math.round(spent * 100) / 100 }
+}

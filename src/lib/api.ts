@@ -5,6 +5,7 @@ import { findRule } from './rules'
 import { matchAccount, parseBankCategory, parseText } from './parser'
 import { classifyNotice, isCardPaymentNotice, isEmptyNotice, matchNoticeAccount, parseBalanceAfter, type NoticeKind } from './notice'
 import { generateToken, sha256Hex } from './tokens'
+import type { Adjustment } from './accountHistory'
 
 const db = () => supabase!
 
@@ -108,6 +109,17 @@ export async function saveAccount(a: AccountInput, id?: string, sortOrder?: numb
 export async function deleteAccount(id: string): Promise<void> {
   const { error } = await db().from('accounts').delete().eq('id', id)
   if (error) throw error
+}
+
+/** 單一帳戶明細用：這個帳戶的所有紀錄和餘額校正 */
+export async function listAccountActivity(accountId: string): Promise<{ transactions: Transaction[]; adjustments: Adjustment[] }> {
+  const transactions = await selectTx((cols) => db().from('transactions').select(cols)
+    .eq('account_id', accountId).order('occurred_at', { ascending: true }).limit(5000))
+  const { data, error } = await db().from('account_adjustments').select('id, amount, note, occurred_at')
+    .eq('account_id', accountId).order('occurred_at', { ascending: true })
+  if (error) throw error
+  const adjustments = (data ?? []).map((j) => ({ ...j, amount: Number(j.amount) })) as Adjustment[]
+  return { transactions, adjustments }
 }
 
 export async function addAdjustment(accountId: string, amount: number, note: string | null): Promise<void> {

@@ -10,12 +10,14 @@ import SplitRows from '../components/SplitRows'
 import type { Row } from '../components/SplitRows'
 import { hasLongNumber, SENSITIVE_HINT } from '../lib/sensitive'
 import { Glyph } from '../components/Glyph'
+import AccountSheet from '../components/AccountSheet'
 
 interface Props { accounts: Account[]; categories: Category[]; onChanged: () => void }
 
 export default function AssetsPage({ accounts, categories, onChanged }: Props) {
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
   const [adjusting, setAdjusting] = useState<Account | null>(null)
+  const [viewing, setViewing] = useState<Account | null>(null)
   const [showArchived, setShowArchived] = useState(false)
   const active = accounts.filter((a) => !a.archived)
   const assets = active.filter((a) => a.balance > 0).reduce((s, a) => s + a.balance, 0)
@@ -63,7 +65,7 @@ export default function AssetsPage({ accounts, categories, onChanged }: Props) {
               <ul className="tx-list">
                 {list.map((a) => (
                   <li key={a.id} className="account-row">
-                    <button className="tx" onClick={() => setEditing(a)}>
+                    <button className="tx" onClick={() => setViewing(a)} aria-label={`${a.name}，看明細`}>
                       <span className={`tx-icon acct-tile acct-${a.type}`} aria-hidden><Glyph icon={ACCOUNT_TYPES[a.type].icon} /></span>
                       <span className="tx-main">
                         <span className="tx-title">{a.name}{a.archived && '（已封存）'}</span>
@@ -86,6 +88,7 @@ export default function AssetsPage({ accounts, categories, onChanged }: Props) {
         🔐 只存帳戶暱稱、末 4 碼與餘額。<strong>不要</strong>輸入完整帳號、卡號、有效期限、CVV 或任何密碼。
       </p>
 
+      {viewing && <AccountSheet account={viewing} categories={categories} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewing); setViewing(null) }} />}
       {editing && <AccountForm account={editing === 'new' ? null : editing} nextOrder={accounts.length} onCancel={() => setEditing(null)} onDone={done} />}
       {adjusting && <AdjustForm account={adjusting} categories={categories} onCancel={() => setAdjusting(null)} onDone={done} />}
     </>

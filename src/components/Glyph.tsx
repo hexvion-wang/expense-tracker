@@ -80,6 +80,12 @@ const I: Record<string, ReactNode> = {
       <path d="M9 7.5v-2A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2M9 11v5M15 11v5" />
     </>
   ),
+  flight: (
+    <path
+      transform="rotate(45 12 12)"
+      d="M12 2.5c-1 0-1.7 1.1-1.7 2.4v4.6L3 14.2v2.1l7.3-2.1v4L8 19.9v1.6l4-1.1 4 1.1v-1.6l-2.3-1.7v-4l7.3 2.1v-2.1l-7.3-4.7V4.9c0-1.3-.7-2.4-1.7-2.4Z"
+    />
+  ),
   gift: (
     <>
       <rect x="4" y="8" width="16" height="4" rx="1" />
@@ -197,7 +203,8 @@ export const CAT_ICONS: [string, string, string, string, string][] = [
   ['home', '🏠', '居住', '#9fb6d6', '🏡'],
   ['medical', '🏥', '醫療', '#e87f8f', '💊🩺'],
   ['study', '📚', '學習', '#6fc3e6', '📖✏️'],
-  ['travel', '🧳', '旅遊', '#5fb7a8', '✈️🏖️'],
+  ['travel', '🧳', '旅遊', '#5fb7a8', '🏖️'],
+  ['flight', '✈️', '機票', '#7fb4ea', '🛫🛬'],
   ['gift', '🎁', '禮物', '#e6828f', ''],
   ['family', '❤️', '家人孝親', '#f08a8a', '👪👨‍👩‍👧💕'],
   ['pet', '🐾', '寵物', '#d6a66f', '🐶🐱'],

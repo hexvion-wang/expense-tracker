@@ -9,6 +9,8 @@ import { findRule } from '../lib/rules'
 import { matchAccount, parseText } from '../lib/parser'
 import { formatTWD } from '../lib/money'
 import { allocate } from '../lib/allocate'
+import { isExpr, resolveExpr } from '../lib/calc'
+import { CalcButton, CalcPad, CalcResult } from './CalcPad'
 import SplitRows from './SplitRows'
 import type { Row } from './SplitRows'
 import { Glyph } from './Glyph'
@@ -35,7 +37,8 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   // 分帳：別人要還我的金額
   const [splitOn, setSplitOn] = useState(editing?.shared_amount != null)
   const [shared, setShared] = useState(editing?.shared_amount != null ? String(editing.shared_amount) : '')
-  const amountValue = parseAmount(amount)
+  const [pad, setPad] = useState(false)
+  const amountValue = parseAmount(resolveExpr(amount))
   const sharedValue = parseAmount(shared)
   const canSplit = isExpense && isSplitReady()
   const [when, setWhen] = useState(toLocalInput(editing?.occurred_at ?? new Date().toISOString()))
@@ -51,6 +54,8 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
   const [catSplit, setCatSplit] = useState<Row[]>([])
   const canCatSplit = !!editing && isExpense
   const activeAccounts = accounts.filter((a) => !a.archived || a.id === accountId)
+  // 計算機的「帶入餘額」：用選好的帳戶；還沒選就用現金帳戶，並順便選起來
+  const bookAccount = editing ? null : accounts.find((a) => a.id === accountId) ?? activeAccounts.find((a) => a.type === 'cash') ?? null
   // 帳戶列可以左右捲動：打開時把已選的帳戶捲到看得見的位置
   const accountRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -103,8 +108,8 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const value = parseAmount(amount)
-    if (value == null) return setError('請輸入大於 0 的金額，最多兩位小數')
+    const value = amountValue
+    if (value == null) return setError(isExpr(amount) ? '金額的算式還沒打完，或算出來不大於 0' : '請輸入大於 0 的金額，最多兩位小數')
     if (!when) return setError('請選擇日期時間')
     const split = canSplit && splitOn
     if (split && sharedValue == null) return setError('請輸入別人要還你的金額，或關閉分帳')
@@ -203,14 +208,23 @@ export default function TransactionForm({ categories, accounts, rules, editing, 
         </div>
         {editing?.raw_text && <p className="raw">原始內容：{editing.raw_text}</p>}
 
-        <label className="field">
+        <div className="field">
           <span className="label">金額</span>
-          <span className="amount-field">
+          <span className="amount-field with-calc">
             <span className="amount-prefix" aria-hidden>NT$</span>
-            <input className="amount-input" inputMode="decimal" autoFocus={!editing} placeholder="0" aria-label="金額（NT$）"
+            <input className="amount-input" inputMode={pad ? 'none' : 'decimal'} autoFocus={!editing} placeholder="0" aria-label="金額（NT$）"
               value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <CalcButton open={pad} onToggle={() => setPad(!pad)} />
           </span>
-        </label>
+          <CalcResult value={amount} />
+          {pad && (
+            <CalcPad value={amount} onChange={setAmount}
+              book={bookAccount && {
+                name: bookAccount.name, balance: bookAccount.balance,
+                onUse: () => { setAccountId(bookAccount.id); setTouched((t) => ({ ...t, account: true })) },
+              }} />
+          )}
+        </div>
 
         {canSplit && (
           <div className="field split-box">

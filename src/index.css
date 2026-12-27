@@ -565,3 +565,24 @@ input:focus, textarea:focus, select:focus { outline-color: rgb(146 32 60 / 0.6);
 .acct-history-amt b.in { color: #1f8a5a; }
 .acct-history-open { text-align: center; padding: var(--sp-2) 0; list-style: none; }
 .acct-more { display: block; margin: var(--sp-3) auto 0; }
+
+/* 金額欄的計算機 */
+.amount-field.with-calc .amount-input { padding-right: 58px; }
+.amount-field.no-prefix .amount-input { padding-left: 14px; }
+.calc-toggle {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3);
+}
+.calc-toggle.on { color: var(--accent); }
+.calc-toggle svg { width: 24px; height: 24px; }
+.calc-result { display: block; margin-top: 6px; font-size: 17px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.calc-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin-top: var(--sp-2); }
+.calc-pad button {
+  min-height: 50px; padding: 0; font: inherit; font-size: 21px; font-variant-numeric: tabular-nums; touch-action: manipulation;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: var(--text-1);
+}
+.calc-pad button:active { background: var(--surface-3); }
+.calc-pad .op { color: var(--accent); }
+.calc-pad .eq { background: var(--accent); color: var(--on-accent); }
+.calc-pad .wide { grid-column: span 2; font-size: var(--fs-body); }
+.calc-pad .book { grid-column: 1 / -1; min-height: 44px; font-size: 15px; }

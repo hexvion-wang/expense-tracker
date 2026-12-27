@@ -6,6 +6,8 @@ import { formatTWD, parseAmount } from '../lib/money'
 import Amount from '../components/Amount'
 import { addAdjustment, deleteAccount, saveAccount, saveTransaction } from '../lib/api'
 import { allocate } from '../lib/allocate'
+import { isExpr, resolveExpr } from '../lib/calc'
+import { CalcButton, CalcPad, CalcResult } from '../components/CalcPad'
 import SplitRows from '../components/SplitRows'
 import type { Row } from '../components/SplitRows'
 import { hasLongNumber, SENSITIVE_HINT } from '../lib/sensitive'
@@ -204,14 +206,15 @@ function AdjustForm({ account, categories, onCancel, onDone }: { account: Accoun
   const [asExpense, setAsExpense] = useState(account.type === 'cash')
   const [restCat, setRestCat] = useState<string | null>(categories.find((c) => c.name === RECONCILE_CATEGORY)?.id ?? null)
   const [rows, setRows] = useState<Row[]>([])
-  const n = parseSigned(value)
+  const [pad, setPad] = useState(false)
+  const n = parseSigned(resolveExpr(value))
   const delta = n == null ? null : mode === 'set' ? Math.round((n - account.balance) * 100) / 100 : n
   const spend = delta != null && delta < 0 && asExpense
   const parts = spend ? allocate(-delta!, rows.map((r) => ({ categoryId: r.categoryId, amount: r.amount.trim() ? parseAmount(r.amount) ?? -1 : null })), restCat) : null
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (delta == null) return setError('請輸入數字')
+    if (delta == null) return setError(isExpr(value) ? '算式還沒打完' : '請輸入數字')
     if (delta === 0) return onCancel()
     if (hasLongNumber(note)) return setError(SENSITIVE_HINT)
     if (typeof parts === 'string') return setError(parts)
@@ -246,11 +249,16 @@ function AdjustForm({ account, categories, onCancel, onDone }: { account: Accoun
           <button type="button" aria-pressed={mode === 'set'} className={`chip${mode === 'set' ? ' selected' : ''}`} onClick={() => setMode('set')}>設定實際餘額</button>
           <button type="button" aria-pressed={mode === 'delta'} className={`chip${mode === 'delta' ? ' selected' : ''}`} onClick={() => setMode('delta')}>增加／減少</button>
         </div>
-        <label className="field">
-          <span className="label">{mode === 'set' ? '銀行 App 上顯示的實際餘額' : '金額（增加填正數、減少填負數）'}</span>
-          <input className="amount-input" inputMode="decimal" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" />
+        <div className="field">
+          <span className="label">{mode === 'set' ? (account.type === 'cash' ? '手上實際有多少現金' : '銀行 App 上顯示的實際餘額') : '金額（增加填正數、減少填負數）'}</span>
+          <span className="amount-field with-calc no-prefix">
+            <input className="amount-input" inputMode={pad ? 'none' : 'decimal'} autoFocus aria-label="金額（NT$）" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" />
+            <CalcButton open={pad} onToggle={() => setPad(!pad)} />
+          </span>
+          <CalcResult value={value} />
+          {pad && <CalcPad value={value} onChange={setValue} />}
           {delta != null && delta !== 0 && <span className="hint">將{delta > 0 ? '增加' : '減少'} {formatTWD(Math.abs(delta))}，校正後餘額 {formatTWD(account.balance + delta)}</span>}
-        </label>
+        </div>
         {delta != null && delta < 0 && (
           <div className="field split-box">
             <label className="split-toggle">
